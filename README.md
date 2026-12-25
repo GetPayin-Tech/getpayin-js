@@ -692,10 +692,13 @@ What you can trust on the result:
   and is not authenticated.
 - `eventTriggeredAt`, `timezone`, `authCode`, `refundAmount` and `refundCurrency`
   are delivered **outside both signatures**. Use them as information, not proof.
-  For a refund, confirm the amount with `payments.checkStatus` if it matters.
+  For a refund, confirm the amount against your own refund record or the GetPayin
+  dashboard; `payments.checkStatus` returns no amount.
 
 > GetPayin webhook signatures carry no timestamp, so verification does not protect
-> against replay. Pair it with your own idempotency keyed on `invoice_id`.
+> against replay. Pair it with your own idempotency, for example on `invoice_id` and
+> `event`. Two partial refunds of one invoice arrive as two `invoice.refunded`
+> deliveries, so do not drop the second one as a repeat.
 
 ## Return links
 
