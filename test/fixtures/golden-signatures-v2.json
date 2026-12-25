@@ -1,5 +1,30 @@
 {
     "hashToken": "test_hash_token_abc123",
+    "webhookEvents": [
+        "invoice.paid",
+        "invoice.not_paid",
+        "invoice.authorized",
+        "invoice.voided",
+        "invoice.refunded",
+        "invoice.authorization_reversed",
+        "subscription.activated",
+        "subscription.charged",
+        "subscription.payment_failed",
+        "subscription.suspended",
+        "subscription.cancelled",
+        "subscription.completed",
+        "installment.plan_activated",
+        "installment.charged",
+        "installment.payment_failed",
+        "installment.plan_suspended",
+        "installment.plan_completed",
+        "vcc.payment_success",
+        "vcc.payment_failed",
+        "card_token.charge_succeeded",
+        "card_token.charge_failed",
+        "card_token.created",
+        "card_token.failed"
+    ],
     "webhooks": [
         {
             "name": "invoice.paid, message null",

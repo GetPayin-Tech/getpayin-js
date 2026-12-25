@@ -220,6 +220,10 @@ describe('WebhookEventType', () => {
     }
   });
 
+  it('lists exactly the events the server can send', () => {
+    expect([...Object.values(WebhookEventType)].sort()).toEqual([...goldenV2.webhookEvents].sort());
+  });
+
   it('covers every event name the golden webhook fixtures use', () => {
     const known = new Set<string>(Object.values(WebhookEventType));
 
