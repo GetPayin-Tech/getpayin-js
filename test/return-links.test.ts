@@ -119,6 +119,22 @@ describe('ReturnLinks.verify against links the server built', () => {
     expect(links.verify(query, { context: 'redirect' }).success).toBe(true);
   });
 
+  it('accepts a bare query with one leading "?" and nothing before it', () => {
+    const testCase = linkFor('redirect, paid, with an auth code');
+    const query = testCase.url.slice(testCase.url.indexOf('?') + 1);
+
+    expect(links.verify(`?${query}`, { context: 'redirect' }).success).toBe(true);
+  });
+
+  it('refuses a second leading "?" in a bare query', () => {
+    const testCase = linkFor('redirect, paid, with an auth code');
+    const query = testCase.url.slice(testCase.url.indexOf('?') + 1);
+
+    expect(() => links.verify(`??${query}`, { context: 'redirect' })).toThrow(
+      GetpayinSignatureError,
+    );
+  });
+
   it('refuses a raw "?" inside a bare query', () => {
     const testCase = linkFor('redirect, paid, with an auth code');
     const query = testCase.url.slice(testCase.url.indexOf('?') + 1);

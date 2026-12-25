@@ -355,12 +355,13 @@ export class ReturnLinks {
 
   /**
    * The query string of a string input. A URL (`scheme://…`) or a path (`/…`) has
-   * its query after the first `?`; anything else is the query itself. A raw `#` is
+   * its query after the first `?`; anything else is the query itself, and one
+   * leading `?` with nothing before it (the `location.search` form) is dropped. A raw `#` is
    * refused in every form, because a browser never sends a fragment to a server and
    * the server percent-encodes `#` inside a value, so a link that has one was not
    * taken from a request. A raw `?` inside the query is refused for the same
-   * reason, because the server encodes it: in a bare query any `?` is refused, and
-   * in a URL or a path any `?` after the first one is refused.
+   * reason, because the server encodes it: in a bare query any `?` after that leading
+   * one is refused, and in a URL or a path any `?` after the first one is refused.
    */
   private queryOf(link: string): string {
     if (link.includes('#')) {
@@ -368,7 +369,11 @@ export class ReturnLinks {
     }
 
     const isAddress = /^[a-z][a-z0-9+.-]*:\/\//i.test(link) || link.startsWith('/');
-    const query = isAddress ? link.slice(link.indexOf('?') + 1) : link;
+    const query = isAddress
+      ? link.slice(link.indexOf('?') + 1)
+      : link.startsWith('?')
+        ? link.slice(1)
+        : link;
 
     if (isAddress && !link.includes('?')) {
       return '';
