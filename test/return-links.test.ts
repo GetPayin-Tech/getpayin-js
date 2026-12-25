@@ -62,6 +62,7 @@ describe('ReturnLinks.verify against links the server built', () => {
     it(`verifies "${testCase.name}" under signature when signature_v2 is absent`, () => {
       const link = links.verify(without(testCase.url, 'signature_v2'), {
         context: testCase.context as ReturnLinkContext,
+        requireSignatureV2: false,
       });
 
       expect(link.signatureVersion).toBe(1);
@@ -123,7 +124,10 @@ describe('ReturnLinks.verify refusals', () => {
       expect(changed).not.toBe(paid.url);
       expect(links.isValid(changed, { context: 'redirect' }), `${from} v2`).toBe(false);
       expect(
-        links.isValid(without(changed, 'signature_v2'), { context: 'redirect' }),
+        links.isValid(without(changed, 'signature_v2'), {
+          context: 'redirect',
+          requireSignatureV2: false,
+        }),
         `${from} v1`,
       ).toBe(false);
     }
@@ -135,11 +139,12 @@ describe('ReturnLinks.verify refusals', () => {
     expect(links.isValid(forged, { context: 'redirect' })).toBe(false);
   });
 
-  it('refuses a link that lost signature_v2 when requireSignatureV2 is set', () => {
+  it('refuses a link that lost signature_v2 by default', () => {
     const stripped = without(paid.url, 'signature_v2');
 
-    expect(links.isValid(stripped, { context: 'redirect' })).toBe(true);
+    expect(links.isValid(stripped, { context: 'redirect' })).toBe(false);
     expect(links.isValid(stripped, { context: 'redirect', requireSignatureV2: true })).toBe(false);
+    expect(links.isValid(stripped, { context: 'redirect', requireSignatureV2: false })).toBe(true);
   });
 
   it('refuses a link with no signature at all', () => {

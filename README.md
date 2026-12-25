@@ -675,6 +675,7 @@ string, a `URL`, or the parameters as an object:
 const link = getpayin.returnLinks.verify(request.url, {
   context: 'redirect', // 'app_return' for a mobile app's return link
   expectedState: sessionStore.returnState, // the returnState you sent
+  // requireSignatureV2: false, // only if your integration does not send signature_v2
 });
 
 link.success; // boolean
@@ -685,13 +686,12 @@ link.externalReference; // signed, when you sent one
 `success`, `invoice_id`, `invoice_status`, `message` and `external_reference` are
 signed, and verified under `signature_v2`. Under version 1 only `success`,
 `invoiceId` and `invoiceStatus` are: `message` is left `undefined` and the text
-the link claims is on `unverifiedMessage`. `state`, `auth_code` and `card_token` are added after the signatures and
-are **not**: `expectedState` makes the check on `state` for you, and a card token
-on a return link is for display only (take the card from the webhook). As with
-webhooks, a link that carries `signature_v2` must verify under it, and
-`requireSignatureV2` refuses a link that has lost it. A payer controls their own
-browser, so treat the webhook as the record of the payment and the return link as
-what to show them.
+the link claims is on `unverifiedMessage`. `state` is added after the
+signatures and is **not** verified: `expectedState` makes the check on it for
+you. Other fields on the link are not verified either, so do not act on them.
+As with webhooks, a link that carries `signature_v2`
+must verify under it. Unlike `webhooks.verify`, a return link that carries none is
+refused by default, because version 2 is the stronger check; pass `requireSignatureV2: false` to accept a version 1 link.
 
 ## Error handling
 

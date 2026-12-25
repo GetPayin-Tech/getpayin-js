@@ -27,8 +27,11 @@ export type ReturnLinkContext = Extract<SignatureContext, 'redirect' | 'app_retu
  * - `hashToken`: overrides the client's hashToken.
  * - `expectedState`: the `returnState` you sent when you created the payment.
  *   When given, the link's `state` must equal it.
- * - `requireSignatureV2`: refuse a link that carries no `signature_v2`, instead
- *   of checking only the version 1 signature.
+ * - `requireSignatureV2`: a link that carries no `signature_v2` is refused unless
+ *   this is `false`, which falls back to the version 1 signature. Version 1
+ *   cannot vouch for `message` or `externalReference`, and a payer could strip
+ *   `signature_v2` from their own link, so leave it on unless your integration
+ *   does not send version 2.
  */
 export interface VerifyReturnLinkOptions {
   context: ReturnLinkContext;
@@ -108,7 +111,8 @@ export class ReturnLinks {
    *
    * When the link carries `signature_v2` it must verify, and a mismatch is never
    * retried against version 1. Only a link with no `signature_v2` is checked
-   * against `signature`, and then only against the exact shape the server sends;
+   * against `signature` when you pass `requireSignatureV2: false`, and then only
+   * against the exact shape the server sends;
    * that result leaves `message` undefined, see {@link VerifiedReturnLink}.
    */
   verify(link: ReturnLinkInput, options: VerifyReturnLinkOptions): VerifiedReturnLink {
@@ -128,7 +132,7 @@ export class ReturnLinks {
       return this.toLink(params, 2);
     }
 
-    if (options.requireSignatureV2 === true) {
+    if (options.requireSignatureV2 !== false) {
       throw new GetpayinSignatureError('Return link is missing signature_v2.');
     }
 
