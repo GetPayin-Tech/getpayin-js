@@ -282,8 +282,11 @@ if (charge.requiresAuthentication) {
 Call `setupAuthentication` first: `authenticationReferenceId` comes from it, and
 `authenticationReferenceId` and `authenticationReturnUrl` go together (the SDK
 throws `GetpayinValidationError` when only one is set). A charge that sends
-neither never asks for 3-D Secure, and its result is typed as a plain
-`ChargeTokenResult`.
+neither never asks for 3-D Secure. Its result is typed as a plain
+`ChargeTokenResult` when you pass an object literal, or a value typed
+`ChargeTokenParams & ChargeWithoutAuthentication`. For a value typed
+`ChargeTokenParams`, the result is a union of `ChargeTokenResult` and
+`ChargeTokenAuthenticationRequired`: narrow it on `requiresAuthentication` first.
 
 The issuer's answer is a result, not an error: a charge that waits for the payer
 resolves to `ChargeTokenAuthenticationRequired` (`requiresAuthentication: true`).
