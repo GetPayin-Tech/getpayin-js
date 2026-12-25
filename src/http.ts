@@ -269,13 +269,12 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
   let rawText: string;
 
   try {
-    response = await config.fetch(url, {
-      method: options.method,
-      headers,
-      body,
-      signal: controller.signal,
-    });
-    rawText = await response.text();
+    const answer = await raceAbort(
+      readAnswer(config, url, { method: options.method, headers, body }, controller.signal),
+      controller.signal,
+    );
+    response = answer.response;
+    rawText = answer.rawText;
   } catch (error) {
     if (controller.signal.aborted && !options.signal?.aborted) {
       throw new GetpayinConnectionError(
@@ -336,6 +335,58 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
   }
 
   return parsed as T;
+}
+
+/**
+ * Send the request and read the whole body. The signal goes to `fetch`, but a
+ * custom `fetch` or a body stream may ignore it, so the caller races this
+ * against the signal.
+ */
+async function readAnswer(
+  config: ResolvedConfig,
+  url: string,
+  init: { method: string; headers: Record<string, string>; body: string | undefined },
+  signal: AbortSignal,
+): Promise<{ response: FetchResponse; rawText: string }> {
+  const response = await config.fetch(url, { ...init, signal });
+  const rawText = await response.text();
+
+  return { response, rawText };
+}
+
+/**
+ * Settle with `work`, or reject with the signal's reason as soon as it aborts,
+ * whichever comes first. This makes the timeout fire even when the `fetch` or the
+ * body read ignores the signal. A late failure of `work` after an abort is
+ * swallowed so it cannot surface as an unhandled rejection, and the abort
+ * listener is always removed.
+ */
+function raceAbort<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  work.catch(() => undefined);
+
+  return new Promise<T>((resolve, reject) => {
+    function onAbort(): void {
+      reject(signal.reason);
+    }
+
+    if (signal.aborted) {
+      onAbort();
+
+      return;
+    }
+
+    signal.addEventListener('abort', onAbort, { once: true });
+    work.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      },
+    );
+  });
 }
 
 /** `Retry-After` is either delta-seconds or an HTTP date. Returns milliseconds. */

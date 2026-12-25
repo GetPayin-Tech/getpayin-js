@@ -115,3 +115,59 @@ describe('reading the response body', () => {
     expect(calls.count).toBe(1);
   });
 });
+
+/**
+ * A custom `fetch` whose body never arrives and never looks at the abort
+ * signal, so only the SDK's own race can end the wait.
+ */
+function deafFetch(): { fetch: FetchLike; calls: { count: number } } {
+  const calls = { count: 0 };
+
+  const fetch: FetchLike = async () => {
+    calls.count++;
+
+    return {
+      status: 200,
+      ok: true,
+      headers: { get: () => null },
+      text: () => new Promise<string>(() => undefined),
+    };
+  };
+
+  return { fetch, calls };
+}
+
+describe('a body read that ignores the abort signal', () => {
+  it('still times out', async () => {
+    const { fetch, calls } = deafFetch();
+    const started = Date.now();
+
+    const error = await execute(fakeConfig({ fetch, timeoutMs: 50, maxRetries: 0 }), {
+      method: 'POST',
+      path: '/x',
+      body: {},
+    }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(GetpayinConnectionError);
+    expect((error as Error).message).toContain('timed out after 50ms');
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(calls.count).toBe(1);
+  });
+
+  it('ends on a caller abort with the caller-abort error and no retry', async () => {
+    const { fetch, calls } = deafFetch();
+    const caller = new AbortController();
+    setTimeout(() => caller.abort(), 20);
+
+    const error = await execute(fakeConfig({ fetch, timeoutMs: 5_000, maxRetries: 2 }), {
+      method: 'GET',
+      path: '/x',
+      signal: caller.signal,
+    }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(GetpayinConnectionError);
+    expect((error as Error).message).toContain('failed');
+    expect((error as Error).message).not.toContain('timed out');
+    expect(calls.count).toBe(1);
+  });
+});
