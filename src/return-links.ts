@@ -22,12 +22,12 @@ export type ReturnLinkContext = Extract<SignatureContext, 'redirect' | 'app_retu
 /**
  * Options for {@link ReturnLinks.verify}.
  *
- * - `context` — `redirect` for the address the payer's browser returns to,
+ * - `context`: `redirect` for the address the payer's browser returns to,
  *   `app_return` for a mobile app's return link.
- * - `hashToken` — overrides the client's hashToken.
- * - `expectedState` — the `returnState` you sent when you created the payment.
+ * - `hashToken`: overrides the client's hashToken.
+ * - `expectedState`: the `returnState` you sent when you created the payment.
  *   When given, the link's `state` must equal it.
- * - `requireSignatureV2` — refuse a link that carries no `signature_v2`, instead
+ * - `requireSignatureV2`: refuse a link that carries no `signature_v2`, instead
  *   of checking only the version 1 signature.
  */
 export interface VerifyReturnLinkOptions {

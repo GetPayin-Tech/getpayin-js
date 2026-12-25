@@ -31,7 +31,7 @@ export class GetpayinConfigError extends GetpayinError {
  * (parsed, or the raw text if it was not valid JSON) for inspection.
  *
  * Use `isIdempotencyConflict` (409), `isNotFound` (404), `isIdempotencyKeyRejected`
- * (422 under `idempotency_key`) and `isForbidden` (403 — e.g. a product such as
+ * (422 under `idempotency_key`) and `isForbidden` (403, e.g. a product such as
  * card tokenization or recurring payments is not enabled for the account) to
  * branch on the common cases without matching on status codes. Those statuses
  * are also thrown as {@link GetpayinNotFoundError}, {@link GetpayinConflictError}

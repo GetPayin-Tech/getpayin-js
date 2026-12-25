@@ -15,10 +15,10 @@ import { Webhooks } from './webhooks';
  * - `invoices` — create checkouts.
  * - `payments` — void, refund, settle, reverse authorization, and check status.
  * - `vcc` — server-to-server raw-card charges.
- * - `cards` — open a hosted tokenization, charge, and revoke stored cards.
+ * - `cards`: open a hosted tokenization, charge, and revoke stored cards.
  * - `recurring` — create and manage recurring mandates.
  * - `webhooks` — verify inbound webhook signatures.
- * - `returnLinks` — verify the browser redirect and app return link.
+ * - `returnLinks`: verify the browser redirect and app return link.
  *
  * @example
  * const getpayin = new GetpayinClient({ publicToken, hashToken });

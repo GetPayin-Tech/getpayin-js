@@ -513,7 +513,7 @@
                 "cadenceCount": 1,
                 "totalCycles": 12,
                 "endDate": "2027-01-01",
-                "consentText": "I authorise monthly charges.",
+                "consentText": "I authorize monthly charges.",
                 "externalReference": "sub_1",
                 "redirectionUrl": "https://shop.example.com/r",
                 "webhookUrl": "https://shop.example.com/w"
@@ -529,14 +529,14 @@
                 "cadence_count": "1",
                 "total_cycles": "12",
                 "end_date": "2027-01-01",
-                "consent_text": "I authorise monthly charges.",
+                "consent_text": "I authorize monthly charges.",
                 "external_reference": "sub_1",
                 "redirection_url": "https://shop.example.com/r",
                 "webhook_url": "https://shop.example.com/w"
             },
-            "signature": "WhKcyD4mgwk+/3N3vpKLrPuADXt0tduRxYpZ7oeucOM=",
-            "signature_v2": "rOlbbeQKuGJLFbFB+MKUF0v8+rLR7fIe8IxPnmGWamg=",
-            "signed_text_v2": "request:integration.v2.recurring.init\ncadence_count=1\ncadence_interval=month\nconsent_text=I authorise monthly charges.\ncurrency=USD\nemail=sam@example.com\nend_date=2027-01-01\nexternal_reference=sub_1\nfirst_name=Sam\nlast_name=Doe\norder_amount=250\norder_title=Gold\nredirection_url=https://shop.example.com/r\ntotal_cycles=12\nwebhook_url=https://shop.example.com/w"
+            "signature": "3Of9ZzmqEuNMP7r0wQS2D0E0omY+fOVIsW7xEFQCm+c=",
+            "signature_v2": "gKMUJyBVB0hhA5o531JmoSiqPSjhMs9mxBodBwSJ2zw=",
+            "signed_text_v2": "request:integration.v2.recurring.init\ncadence_count=1\ncadence_interval=month\nconsent_text=I authorize monthly charges.\ncurrency=USD\nemail=sam@example.com\nend_date=2027-01-01\nexternal_reference=sub_1\nfirst_name=Sam\nlast_name=Doe\norder_amount=250\norder_title=Gold\nredirection_url=https://shop.example.com/r\ntotal_cycles=12\nwebhook_url=https://shop.example.com/w"
         }
     ],
     "mandates": [
