@@ -290,8 +290,8 @@ resolves to `ChargeTokenAuthenticationRequired` (`requiresAuthentication: true`)
 A charge the issuer declines, or an authentication that fails, throws
 `GetpayinApiError` with status `422` and the gateway's reason in `message`; it
 carries no invoice id, and `error.raw.reason_code` has the code. `charge` is
-retried only when you pass an `idempotencyKey`; `completeAuthentication` is never
-retried.
+retried only when you pass an `idempotencyKey`, which the API honors on this call;
+`completeAuthentication` is never retried.
 
 ### Card data and PCI
 
@@ -738,18 +738,21 @@ when present.
 
 **A request is only ever replayed when replaying it cannot double-charge:**
 
-| Replayed                                                         | Not replayed                                                  |
-| ---------------------------------------------------------------- | ------------------------------------------------------------- |
-| All `GET`s (`recurring.status`, every product and customer read) | `vcc.charge`, `cards.charge`, `invoices.create` without a key |
-| Any call you pass an `idempotencyKey` to                         | `recurring.create` without a key                              |
-| `payments.checkStatus` (a pure read)                             | `cards.createTokenization` (it takes no key)                  |
-| `products.create`, `customers.create` (the SDK makes a key)      | `recurring.cancel` / `pause` / `resume` / `payEarly`          |
-|                                                                  | `cards.completeAuthentication`                                |
-|                                                                  | `products` and `customers` `update` and `delete`              |
+| Replayed                                                                                                                  | Not replayed                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| All `GET`s (`recurring.status`, every product and customer read)                                                          | `vcc.charge`, `cards.charge`, `invoices.create` without a key                              |
+| `payments.checkStatus` (a pure read, no key needed)                                                                       | `recurring.create`, `payments.refund` without a key                                        |
+| `invoices.create`, `vcc.charge`, `cards.charge`, `payments.refund`, `recurring.create`, when you pass an `idempotencyKey` | `payments.settle`, `payments.void`, `payments.reverseAuthorization`, with or without a key |
+| `products.create`, `customers.create` (the SDK makes a key)                                                               | `cards.createTokenization`, `cards.completeAuthentication`                                 |
+|                                                                                                                           | `recurring.cancel` / `pause` / `resume` / `payEarly`                                       |
+|                                                                                                                           | `products` and `customers` `update` and `delete`                                           |
 
-A key makes a retry safe because the server then returns the first result for the
-same request. For a payment, the retry sends the same request, so it is never a
-different request under the same key.
+A key makes a retry safe only where the API honors it: it then returns the first
+result for the same request. For a payment, the retry sends the same request, so
+it is never a different request under the same key. The API does not read a key
+on `settle`, `void` and `reverseAuthorization`, so those take none and are never
+retried. If the answer to a settle is lost, call `payments.checkStatus` before you
+capture again.
 
 So to make a refund safely retryable, pass an idempotency key — otherwise a
 failed refund surfaces immediately and is yours to handle:

@@ -32,8 +32,14 @@ export type StoredCredentialInitiator = 'merchant' | 'customer';
  *   422 under `idempotency_key` (`GetpayinIdempotencyKeyError`). Left out, the SDK
  *   makes a key for the call and reuses it on every retry, so a create that timed
  *   out is retried without making a second record.
- * - A key makes a request safe for the SDK to retry on a timeout or a 5xx. A
- *   payment with no key is never retried, because a charge must not be repeated.
+ * - The SDK retries a call on a timeout, a 429 or a 5xx in two cases: a read
+ *   (every GET, and `payments.checkStatus`, which needs no key), and a call
+ *   whose endpoint honors the key and that carries one: `invoices.create`,
+ *   `vcc.charge`, `cards.charge`, `payments.refund`, `recurring.create`,
+ *   `products.create` and `customers.create`. `payments.settle`, `payments.void`
+ *   and `payments.reverseAuthorization` take no key and are never retried,
+ *   because the API does not read one there and a replay could act twice. A
+ *   payment with no key is never retried.
  */
 export interface RequestOverrides {
   idempotencyKey?: string;
