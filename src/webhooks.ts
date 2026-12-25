@@ -24,6 +24,16 @@ const UNSIGNED = [
 ] as const;
 
 /**
+ * The names a webhook field can have: lowercase letters, digits and underscores.
+ * A version 2 signature is a list of `name=value` lines, so a name holding an
+ * equals sign or a line break could stand in for several fields at once.
+ */
+const FIELD_NAME = /^[a-z0-9_]+$/;
+
+/** Fields every version 2 delivery carries, because the verified event exposes them. */
+const REQUIRED_V2 = ['event', ...ALWAYS_SIGNED] as const;
+
+/**
  * The fields a recurring mandate adds, in the order the server adds them.
  *
  * ⚠️ Membership here is an EITHER/OR, not an additive safety net. A block is
@@ -176,11 +186,21 @@ export class Webhooks {
    * did not sign and that is not on that list makes the check fail, which is the
    * safe direction: a payload with an added field does not verify. A value that is not a
    * scalar cannot have been signed and fails the same way.
+   *
+   * Every name must be a plain field name, and the fields the verified event
+   * exposes must all be present, so a payload cannot be reshaped into one that
+   * lacks a field yet still hashes to the same text. The fields are collected on
+   * an object with no prototype, so a key such as `__proto__` is kept as a
+   * field and not dropped.
    */
   private computeSignatureV2(payload: WebhookPayload, hashToken: string): string {
-    const fields: Record<string, string> = {};
+    const fields: Record<string, string> = Object.create(null) as Record<string, string>;
 
     for (const key of Object.keys(payload)) {
+      if (!FIELD_NAME.test(key)) {
+        throw new GetpayinSignatureError('Webhook payload has a field with an invalid name.');
+      }
+
       if ((UNSIGNED as readonly string[]).includes(key)) {
         continue;
       }
@@ -192,6 +212,12 @@ export class Webhooks {
       }
 
       fields[key] = coerceToString(value);
+    }
+
+    for (const key of REQUIRED_V2) {
+      if (!Object.prototype.hasOwnProperty.call(payload, key)) {
+        throw new GetpayinSignatureError(`Webhook payload is missing "${key}".`);
+      }
     }
 
     return buildSignatureV2('webhook', fields, hashToken);

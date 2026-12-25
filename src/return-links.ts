@@ -114,6 +114,8 @@ export class ReturnLinks {
     const providedV2 = params.signature_v2;
 
     if (providedV2 !== undefined) {
+      this.assertCoreFieldsPresent(params);
+
       if (!signaturesEqual(this.signatureV2(params, options.context, hashToken), providedV2)) {
         throw new GetpayinSignatureError('Return link signature verification failed.');
       }
@@ -186,6 +188,19 @@ export class ReturnLinks {
     fields.message ??= '';
 
     return fields;
+  }
+
+  /**
+   * Refuse a version 2 link that lacks a field the verified result reports:
+   * the server always signs `success`, `invoice_id` and `invoice_status`. Only
+   * `message` may be missing, because an empty one is dropped from the query.
+   */
+  private assertCoreFieldsPresent(params: Record<string, string>): void {
+    for (const name of ['success', 'invoice_id', 'invoice_status']) {
+      if (params[name] === undefined) {
+        throw new GetpayinSignatureError(`Return link is missing "${name}".`);
+      }
+    }
   }
 
   private signatureV2(
