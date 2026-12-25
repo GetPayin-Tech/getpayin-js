@@ -1,4 +1,5 @@
 import type { ResolvedConfig } from '../config';
+import { GetpayinValidationError } from '../errors';
 import { execute } from '../http';
 import { RECURRING_CREATE } from '../internal/fieldOrders';
 import { buildSignedBody } from '../internal/sign-request';
@@ -8,6 +9,8 @@ import type {
   CreateRecurringParams,
   CreateRecurringResult,
   MandateStatusResult,
+  PayEarlyIntent,
+  PayEarlyResult,
   PauseMandateResult,
   RequestOverrides,
   ResumeMandateResult,
@@ -17,6 +20,17 @@ interface RawRecurringCreate {
   checkout_url: string;
   mandate_id: string;
   invoice_id: number;
+  expires_at: string;
+}
+
+interface RawPayEarly {
+  checkout_url: string;
+  mandate_id: string;
+  invoice_id: number;
+  intent: PayEarlyIntent;
+  amount: number;
+  currency: string;
+  cycle: number;
   expires_at: string;
 }
 
@@ -83,6 +97,45 @@ export class Recurring {
       completedCycles: data.completed_cycles,
       totalCycles: data.total_cycles ?? null,
       nextChargeAt: data.next_charge_at ?? null,
+    };
+  }
+
+  /**
+   * Open a checkout for an installment plan's early payment
+   * (`POST /api/v2/integration/recurring/{mandate}/pay-early`): `'next'` pays the
+   * next installment now, `'remaining'` pays everything still due. Send the payer
+   * to `checkoutUrl`.
+   *
+   * Only the mandate id is signed; `intent` travels beside the signature. The call
+   * carries no idempotency key, so the SDK does not retry it. Refused with 403
+   * when installments are not enabled for the account, and with 422 when the
+   * mandate is not an installment plan or the payment is not available now.
+   */
+  async payEarly(
+    mandateId: string,
+    intent: PayEarlyIntent,
+    overrides?: Pick<RequestOverrides, 'signal'>,
+  ): Promise<PayEarlyResult> {
+    if (intent !== 'next' && intent !== 'remaining') {
+      throw new GetpayinValidationError("`intent` must be 'next' or 'remaining'.", 'intent');
+    }
+
+    const data = await execute<RawPayEarly>(this.config, {
+      method: 'POST',
+      path: `${this.mandatePath(mandateId)}/pay-early`,
+      body: { token: this.config.publicToken, intent, ...this.signMandate(mandateId, 'pay-early') },
+      signal: overrides?.signal,
+    });
+
+    return {
+      checkoutUrl: data.checkout_url,
+      mandateId: data.mandate_id,
+      invoiceId: data.invoice_id,
+      intent: data.intent,
+      amount: data.amount,
+      currency: data.currency,
+      cycle: data.cycle,
+      expiresAt: String(data.expires_at),
     };
   }
 

@@ -1259,6 +1259,13 @@
             "mandate": "MANDATE_UID_123",
             "signature": "1Ng/0JPHFEw2oy50UV5yPwUBg13qdYiQEG+eVJ0BGrk=",
             "signature_v2": "e3I/DAvX3DPMz6bMAmT1F5MjZ/SdLjE/RQj6D5ksGWE="
+        },
+        {
+            "action": "pay-early",
+            "operation": "integration.v2.recurring.pay-early",
+            "mandate": "MANDATE_UID_123",
+            "signature": "1Ng/0JPHFEw2oy50UV5yPwUBg13qdYiQEG+eVJ0BGrk=",
+            "signature_v2": "LEAY02sj12zjZv2wzEhfgUJ3NXGfwX/iYmDzwybH5fk="
         }
     ],
     "lists": [

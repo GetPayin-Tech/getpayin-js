@@ -127,8 +127,13 @@ describe('mandate calls', () => {
         fetch,
       });
 
-      const action = testCase.action as 'status' | 'cancel' | 'pause' | 'resume';
-      await getpayin.recurring[action](testCase.mandate);
+      const action = testCase.action as 'status' | 'cancel' | 'pause' | 'resume' | 'pay-early';
+
+      if (action === 'pay-early') {
+        await getpayin.recurring.payEarly(testCase.mandate, 'next');
+      } else {
+        await getpayin.recurring[action](testCase.mandate);
+      }
 
       const call = calls[0]!;
       const carried =

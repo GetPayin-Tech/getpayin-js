@@ -516,6 +516,26 @@ export interface CreateRecurringResult {
   expiresAt: string;
 }
 
+/** Which early payment `recurring.payEarly` asks for. */
+export type PayEarlyIntent = 'next' | 'remaining';
+
+/**
+ * A checkout for an early installment payment. Send the payer to `checkoutUrl`
+ * before `expiresAt`. `amount` is the sum due now in minor units of `currency`:
+ * the next installment, or everything still due. `cycle` is the first cycle it
+ * pays.
+ */
+export interface PayEarlyResult {
+  checkoutUrl: string;
+  mandateId: string;
+  invoiceId: number;
+  intent: PayEarlyIntent;
+  amount: number;
+  currency: string;
+  cycle: number;
+  expiresAt: string;
+}
+
 export interface MandateStatusResult {
   mandateId: string;
   status: string;

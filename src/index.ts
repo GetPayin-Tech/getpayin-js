@@ -56,6 +56,8 @@ export type {
   CreateRecurringParams,
   CreateRecurringResult,
   MandateStatusResult,
+  PayEarlyIntent,
+  PayEarlyResult,
   CancelMandateResult,
   PauseMandateResult,
   ResumeMandateResult,
