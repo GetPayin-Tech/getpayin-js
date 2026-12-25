@@ -73,13 +73,15 @@ export const USER_AGENT = `getpayin-js/${VERSION}${RUNTIME_SUFFIX}`;
  * `replaySafe`. A bare `vcc.charge` or `cards.charge` is NEVER retried. The
  * resources pass a key only to endpoints that honor it; settle, void and
  * reverse never carry one, so they are never replayed.
+ *
+ * An already-aborted signal never fires an `abort` event, so the listener in
+ * the attempt would never run and the request would be sent anyway. For a
+ * payments API that means charging after the caller has cancelled, so the
+ * signal is checked before anything is sent.
  */
 export async function execute<T>(config: ResolvedConfig, options: RequestOptions): Promise<T> {
   assertIdempotencyKey(options.idempotencyKey);
 
-  // An already-aborted signal never fires an `abort` event, so the listener
-  // below would never run and the request would be sent anyway — for a payments
-  // API that means charging after the caller has cancelled. Check up front.
   if (options.signal?.aborted) {
     throw new GetpayinConnectionError(
       `Request to ${options.path} was aborted before it was sent.`,
