@@ -2,6 +2,7 @@ import type { FetchResponse, ResolvedConfig } from './config';
 import {
   GetpayinApiError,
   GetpayinChargeAlreadySubmittedError,
+  GetpayinChargeUnconfirmedError,
   GetpayinConflictError,
   GetpayinConnectionError,
   GetpayinIdempotencyKeyError,
@@ -376,6 +377,10 @@ function toApiError(
 
   if (status === 409) {
     return new GetpayinConflictError(message, params);
+  }
+
+  if (status === 422 && envelope.unconfirmed === true) {
+    return new GetpayinChargeUnconfirmedError(message, params);
   }
 
   const keyReason = status === 422 ? firstErrorOf(errors, 'idempotency_key') : undefined;

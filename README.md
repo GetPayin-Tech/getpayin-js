@@ -635,6 +635,13 @@ unknown, and check the payment against your own records or wait for its webhook
 before you charge again. The SDK never retries it, and a new charge needs a new
 key.
 
+A `vcc.charge` answered `422` with `unconfirmed: true` (`charge_unconfirmed`) is
+thrown as `GetpayinChargeUnconfirmedError`. It means the bank never answered, or
+an earlier attempt for the same card and amount is still unanswered, so the card
+may already be charged. It is not a decline: treat the outcome as unknown and
+check your records or the webhook before you charge again. The SDK never retries
+it.
+
 ## Verifying webhooks
 
 Pass the **raw request body** (or the parsed JSON) to `verify`. Every delivery
@@ -736,6 +743,7 @@ Every failure is a subclass of `GetpayinError`:
 | `GetpayinConflictError`               | A `GetpayinApiError` for 409: a refund or recurring request reused with different terms, or a delete of something still in use.                                                                                                                                                                                                                           |
 | `GetpayinIdempotencyKeyError`         | A `GetpayinApiError` for 422 under `idempotency_key`: the key was used for a different request. Send a new key.                                                                                                                                                                                                                                           |
 | `GetpayinChargeAlreadySubmittedError` | A `GetpayinApiError` for the 422 "This charge was already submitted with the same idempotency key.": the first attempt was recorded and its outcome is unknown. Check your records or the webhook before charging again.                                                                                                                                  |
+| `GetpayinChargeUnconfirmedError`      | A `GetpayinApiError` for a `vcc.charge` 422 with `unconfirmed: true` (`charge_unconfirmed`): the bank did not answer, or an earlier attempt for the same card and amount is still unanswered, so the card may already be charged. It is not a decline. Check your records or the webhook before charging again. The SDK never retries it.                 |
 | `GetpayinValidationError`             | Thrown before sending when the parameters cannot make a valid call (a US or CA address without its state, an idempotency key over 64 characters, a missing payer field, bad `items`). Carries `field`.                                                                                                                                                    |
 | `GetpayinSignatureError`              | A webhook signature did not verify.                                                                                                                                                                                                                                                                                                                       |
 | `GetpayinConnectionError`             | Network failure or timeout (no HTTP response).                                                                                                                                                                                                                                                                                                            |

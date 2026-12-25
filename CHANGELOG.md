@@ -38,6 +38,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ### Added
 
 - `GetpayinChargeAlreadySubmittedError`, a `GetpayinApiError` for the 422 "This charge was already submitted with the same idempotency key." that a keyed `cards.charge` or `vcc.charge` gets when it is sent again after a timeout. It is not a decline: the first attempt was recorded and its outcome is unknown, so check your records or the webhook before you charge again. It is never retried.
+- `GetpayinChargeUnconfirmedError`, a `GetpayinApiError` for the 422 a `vcc.charge` gets with `unconfirmed: true` (`charge_unconfirmed`): the bank never answered, or an earlier attempt for the same card and amount is still unanswered, so the card may already be charged. It is not a decline, so check your records or the webhook before you charge again. It is never retried.
 - `signature_v2` on every signed request, next to the version 1 `signature`, bound to the endpoint it is for. An integration that requires version 2 now works with the SDK.
 - `returnLinks.verify` and `returnLinks.isValid` for the browser redirect and the mobile app return link: both signatures, `external_reference` verified, `state`, `auth_code` and `card_token` returned as unsigned, and an optional `expectedState` check.
 - `cards.createTokenization` for hosted tokenization, with `CreateTokenizationParams` and `CreateTokenizationResult`. The currency is sent upper-cased.

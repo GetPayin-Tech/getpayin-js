@@ -3,6 +3,7 @@ import { GetpayinClient } from '../src/client';
 import {
   GetpayinApiError,
   GetpayinChargeAlreadySubmittedError,
+  GetpayinChargeUnconfirmedError,
   GetpayinIdempotencyKeyError,
 } from '../src/errors';
 import { bodyOf, fakeFetch } from './helpers';
@@ -164,5 +165,47 @@ describe('vcc.charge', () => {
     expect((error as GetpayinApiError).status).toBe(422);
     expect((error as Error).message).toBe(message);
     expect(calls).toHaveLength(1);
+  });
+
+  it('maps charge_unconfirmed to its own error and never retries it, with or without a key', async () => {
+    const message = 'The bank did not answer, so the card may have been charged.';
+    const body = {
+      success: false,
+      message,
+      fields: [],
+      unconfirmed: true,
+      code: 'charge_unconfirmed',
+    };
+    const items = [{ productId: 'p1', quantity: 1 }];
+
+    for (const overrides of [undefined, { idempotencyKey: 'v-3' }]) {
+      const { getpayin, calls } = setup(() => ({ status: 422, json: body }));
+
+      const error = await getpayin.vcc
+        .charge({ ...CARD, items }, overrides)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(GetpayinChargeUnconfirmedError);
+      expect(error).toBeInstanceOf(GetpayinApiError);
+      expect(error).not.toBeInstanceOf(GetpayinChargeAlreadySubmittedError);
+      expect((error as GetpayinApiError).name).toBe('GetpayinChargeUnconfirmedError');
+      expect((error as GetpayinApiError).status).toBe(422);
+      expect((error as Error).message).toBe(message);
+      expect(calls).toHaveLength(1);
+    }
+  });
+
+  it('keeps a plain decline a GetpayinApiError', async () => {
+    const { getpayin } = setup(() => ({
+      status: 422,
+      json: { success: false, message: 'Card declined.', fields: [] },
+    }));
+
+    const error = await getpayin.vcc
+      .charge({ ...CARD, items: [{ productId: 'p1', quantity: 1 }] })
+      .catch((e: unknown) => e);
+
+    expect(error).not.toBeInstanceOf(GetpayinChargeUnconfirmedError);
+    expect((error as GetpayinApiError).name).toBe('GetpayinApiError');
   });
 });

@@ -175,6 +175,23 @@ export class GetpayinChargeAlreadySubmittedError extends GetpayinApiError {
 }
 
 /**
+ * Thrown when `vcc.charge` is answered with 422 `charge_unconfirmed`
+ * (`unconfirmed: true`). The bank never answered, or an earlier attempt for the
+ * same card and amount is still unanswered, so the card may already have been
+ * charged. It is not a decline.
+ *
+ * Treat the outcome as unknown. Check the payment against your own records or
+ * wait for its webhook before you charge again. The SDK never retries this
+ * answer.
+ */
+export class GetpayinChargeUnconfirmedError extends GetpayinApiError {
+  constructor(message: string, params: ConstructorParameters<typeof GetpayinApiError>[1]) {
+    super(message, params);
+    this.name = 'GetpayinChargeUnconfirmedError';
+  }
+}
+
+/**
  * Thrown by `webhooks.verify()` when a webhook payload's signature does not
  * match the value recomputed from the `hashToken`.
  */

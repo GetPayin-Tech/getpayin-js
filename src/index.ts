@@ -10,6 +10,7 @@ export {
   GetpayinConflictError,
   GetpayinIdempotencyKeyError,
   GetpayinChargeAlreadySubmittedError,
+  GetpayinChargeUnconfirmedError,
   GetpayinSignatureError,
   GetpayinConnectionError,
   GetpayinValidationError,

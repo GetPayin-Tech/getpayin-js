@@ -27,12 +27,17 @@ export class Vcc {
    * Pass `items` to charge saved products instead of `price` and `product`; the
    * products' currency is used, so `currencyId` becomes optional.
    *
-   * A declined card throws {@link GetpayinApiError} carrying the gateway's reason. Treat a
-   * decline as an answer, not a failed attempt: many are final — a card the issuer does not allow
-   * for this kind of payment, or one its own rules refuse — and retrying under a fresh
-   * `idempotencyKey` simply asks the issuer the same question again and opens another invoice.
-   * Resend only what you genuinely believe could succeed, and re-use the same `idempotencyKey` to
-   * replay an earlier outcome rather than charge twice.
+   * A declined card throws {@link GetpayinApiError} (status 422) carrying the gateway's
+   * reason. Treat a decline as an answer, not a failed attempt: many are final, such as a card
+   * the issuer does not allow for this kind of payment or one its own rules refuse. Retrying
+   * under a fresh `idempotencyKey` simply asks the issuer the same question again and opens
+   * another invoice. Resend only what you genuinely believe could succeed, and re-use the same
+   * `idempotencyKey` to replay an earlier outcome rather than charge twice.
+   *
+   * Not every 422 is a decline. When the bank never answered, or an earlier attempt for the same
+   * card and amount is still unanswered, the call throws {@link GetpayinChargeUnconfirmedError}:
+   * the card may already be charged, so check your records or wait for the webhook before you
+   * charge again. A repeated charge can also throw {@link GetpayinChargeAlreadySubmittedError}.
    */
   async charge(params: VccChargeParams, overrides?: RequestOverrides): Promise<VccChargeResult> {
     assertVccChargeParams(params);
