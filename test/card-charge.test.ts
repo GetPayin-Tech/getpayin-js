@@ -1,6 +1,10 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { GetpayinClient } from '../src/client';
-import { GetpayinApiError, GetpayinIdempotencyKeyError } from '../src/errors';
+import {
+  GetpayinApiError,
+  GetpayinChargeAlreadySubmittedError,
+  GetpayinIdempotencyKeyError,
+} from '../src/errors';
 import type { FakeResponse } from './helpers';
 import { bodyOf, fakeFetch } from './helpers';
 import type { ChargeTokenAuthenticationRequired, ChargeTokenResult } from '../src/types';
@@ -217,6 +221,40 @@ describe('cards.charge failures', () => {
     await expect(
       getpayin.cards.charge({ ...BASE }, { idempotencyKey: 'k' }),
     ).rejects.toBeInstanceOf(GetpayinIdempotencyKeyError);
+  });
+
+  it('maps the already-submitted answer to GetpayinChargeAlreadySubmittedError and never retries it', async () => {
+    const message = 'This charge was already submitted with the same idempotency key.';
+    const { getpayin, calls } = setup(() => ({ status: 422, json: { success: false, message } }));
+
+    const error = await getpayin.cards
+      .charge({ ...BASE }, { idempotencyKey: 'k' })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(GetpayinChargeAlreadySubmittedError);
+    expect(error).toBeInstanceOf(GetpayinApiError);
+    expect((error as GetpayinApiError).name).toBe('GetpayinChargeAlreadySubmittedError');
+    expect((error as GetpayinApiError).status).toBe(422);
+    expect((error as Error).message).toBe(message);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('keeps a decline that has field errors a plain GetpayinApiError', async () => {
+    const { getpayin } = setup(() => ({
+      status: 422,
+      json: {
+        success: false,
+        message: 'This charge was already submitted with the same idempotency key.',
+        errors: { card_token: ['Invalid.'] },
+      },
+    }));
+
+    const error = await getpayin.cards
+      .charge({ ...BASE }, { idempotencyKey: 'k' })
+      .catch((e: unknown) => e);
+
+    expect(error).not.toBeInstanceOf(GetpayinChargeAlreadySubmittedError);
+    expect(error).toBeInstanceOf(GetpayinApiError);
   });
 
   it('reuses the caller key when it retries after a 5xx', async () => {

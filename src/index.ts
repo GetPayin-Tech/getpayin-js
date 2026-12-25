@@ -9,6 +9,7 @@ export {
   GetpayinNotFoundError,
   GetpayinConflictError,
   GetpayinIdempotencyKeyError,
+  GetpayinChargeAlreadySubmittedError,
   GetpayinSignatureError,
   GetpayinConnectionError,
   GetpayinValidationError,

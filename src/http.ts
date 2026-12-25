@@ -1,6 +1,7 @@
 import type { FetchResponse, ResolvedConfig } from './config';
 import {
   GetpayinApiError,
+  GetpayinChargeAlreadySubmittedError,
   GetpayinConflictError,
   GetpayinConnectionError,
   GetpayinIdempotencyKeyError,
@@ -40,6 +41,15 @@ export interface RequestOptions {
 }
 
 const RETRY_MAX_DELAY_MS = 8_000;
+
+/**
+ * The sentence the server gives, in English whatever the request language, when
+ * a charge repeats an idempotency key whose first attempt was recorded without a
+ * paid result. GetPayIn always sends this sentence in English, whatever the
+ * request language.
+ */
+const CHARGE_ALREADY_SUBMITTED_MESSAGE =
+  'This charge was already submitted with the same idempotency key.';
 
 /** The longest `Idempotency-Key` the API accepts, counted in characters. */
 export const MAX_IDEMPOTENCY_KEY_LENGTH = 64;
@@ -372,6 +382,14 @@ function toApiError(
 
   if (keyReason !== undefined) {
     return new GetpayinIdempotencyKeyError(keyReason, params);
+  }
+
+  if (
+    status === 422 &&
+    message === CHARGE_ALREADY_SUBMITTED_MESSAGE &&
+    (errors === undefined || Object.keys(errors).length === 0)
+  ) {
+    return new GetpayinChargeAlreadySubmittedError(message, params);
   }
 
   return new GetpayinApiError(message, params);

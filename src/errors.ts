@@ -157,6 +157,24 @@ export class GetpayinIdempotencyKeyError extends GetpayinApiError {
 }
 
 /**
+ * Thrown when a charge with an `Idempotency-Key` is answered with 422 "This
+ * charge was already submitted with the same idempotency key." and no field
+ * errors. A first attempt under this key was recorded, usually because an
+ * earlier attempt timed out or its answer was lost. It is not a decline: that
+ * attempt may still be running, or waiting for the payer, and may yet succeed.
+ *
+ * Treat the outcome as unknown. Check the payment against your own records or
+ * wait for its webhook before you charge again, and use a new key for a new
+ * charge. The SDK never retries this answer.
+ */
+export class GetpayinChargeAlreadySubmittedError extends GetpayinApiError {
+  constructor(message: string, params: ConstructorParameters<typeof GetpayinApiError>[1]) {
+    super(message, params);
+    this.name = 'GetpayinChargeAlreadySubmittedError';
+  }
+}
+
+/**
  * Thrown by `webhooks.verify()` when a webhook payload's signature does not
  * match the value recomputed from the `hashToken`.
  */
