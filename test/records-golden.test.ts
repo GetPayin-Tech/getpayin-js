@@ -20,7 +20,12 @@ const RESPONSES: Record<string, unknown> = {
   retrieveStats: { success: true, data: { range: { from: null, to: null, timezone: 'UTC' } } },
   top: {
     success: true,
-    data: { range: { from: null, to: null, timezone: 'UTC' }, limit: 10, products: [] },
+    data: {
+      range: { from: null, to: null, timezone: 'UTC' },
+      limit: 10,
+      products: [],
+      customers: [],
+    },
   },
 };
 

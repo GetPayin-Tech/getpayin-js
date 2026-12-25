@@ -1004,6 +1004,234 @@
             "signedOnly": [],
             "signature_v2": "0KSTBi7AM92Ee1LiyU/XAEchWKo1zuh6wiuD5e8GkDA=",
             "signed_text_v2": "request:integration.v2.products.top\nfrom=2026-05-01\nlimit=5\nto=2026-05-31"
+        },
+        {
+            "name": "customers.list with no parameters",
+            "resource": "customers",
+            "method": "list",
+            "transport": "query",
+            "operation": "integration.v2.customers.index",
+            "args": [],
+            "sent": [],
+            "signedOnly": {
+                "page": "1"
+            },
+            "signature_v2": "IQuedWTQbHMVWmJSUqLo5E349xXdz6eHCaQ2CozkrTk=",
+            "signed_text_v2": "request:integration.v2.customers.index\npage=1"
+        },
+        {
+            "name": "customers.list with a search and an external_reference",
+            "resource": "customers",
+            "method": "list",
+            "transport": "query",
+            "operation": "integration.v2.customers.index",
+            "args": [
+                {
+                    "search": "jo+hn@example.com",
+                    "externalReference": "crm-42"
+                }
+            ],
+            "sent": {
+                "search": "jo+hn@example.com",
+                "external_reference": "crm-42"
+            },
+            "signedOnly": {
+                "page": "1"
+            },
+            "signature_v2": "SzSXSRkcL1JfEiMEDfLNaNqwV+68r6Gm8qp0IwPm9/0=",
+            "signed_text_v2": "request:integration.v2.customers.index\nexternal_reference=crm-42\npage=1\nsearch=jo+hn@example.com"
+        },
+        {
+            "name": "customers.create with every field",
+            "resource": "customers",
+            "method": "create",
+            "transport": "json",
+            "operation": "integration.v2.customers.store",
+            "args": [
+                {
+                    "firstName": "John",
+                    "lastName": "Doe",
+                    "displayName": "John D.",
+                    "contactName": "Jane Roe",
+                    "email": "john.doe@example.com",
+                    "phone": "+201000000000",
+                    "website": "https://example.com",
+                    "vatNumber": "EG123",
+                    "currency": "EGP",
+                    "externalReference": "crm-42"
+                }
+            ],
+            "sent": {
+                "display_name": "John D.",
+                "first_name": "John",
+                "last_name": "Doe",
+                "contact_name": "Jane Roe",
+                "email": "john.doe@example.com",
+                "phone": "+201000000000",
+                "website": "https://example.com",
+                "vat_number": "EG123",
+                "currency": "EGP",
+                "external_reference": "crm-42"
+            },
+            "signedOnly": [],
+            "signature_v2": "h2HkJOKQRto/a7ueFt1EFTen1BZUKjRDW6HgTAX7TmY=",
+            "signed_text_v2": "request:integration.v2.customers.store\ncontact_name=Jane Roe\ncurrency=EGP\ndisplay_name=John D.\nemail=john.doe@example.com\nexternal_reference=crm-42\nfirst_name=John\nlast_name=Doe\nphone=+201000000000\nvat_number=EG123\nwebsite=https://example.com"
+        },
+        {
+            "name": "customers.create with the two names and invisible characters",
+            "resource": "customers",
+            "method": "create",
+            "transport": "json",
+            "operation": "integration.v2.customers.store",
+            "args": [
+                {
+                    "firstName": " Jane‎‏؜​﻿　",
+                    "lastName": " Roe "
+                }
+            ],
+            "sent": {
+                "first_name": "Jane",
+                "last_name": "Roe"
+            },
+            "signedOnly": [],
+            "signature_v2": "0H9LNoQAZdPCQV1r8yREO+0yJZNuxNkU9eBCBk8SGIw=",
+            "signed_text_v2": "request:integration.v2.customers.store\nfirst_name=Jane\nlast_name=Roe"
+        },
+        {
+            "name": "customers.retrieve",
+            "resource": "customers",
+            "method": "retrieve",
+            "transport": "query",
+            "operation": "integration.v2.customers.show",
+            "args": [
+                "8a2b4c6d8e0f1"
+            ],
+            "sent": [],
+            "signedOnly": {
+                "customer": "8a2b4c6d8e0f1"
+            },
+            "signature_v2": "1ZgkPwNl5xqj573iWCxd23YV1WWNfvQFFnxMr1LI5bM=",
+            "signed_text_v2": "request:integration.v2.customers.show\ncustomer=8a2b4c6d8e0f1"
+        },
+        {
+            "name": "customers.update clearing the phone and the external_reference",
+            "resource": "customers",
+            "method": "update",
+            "transport": "json",
+            "operation": "integration.v2.customers.update",
+            "args": [
+                "8a2b4c6d8e0f1",
+                {
+                    "email": "new@example.com",
+                    "phone": "",
+                    "externalReference": ""
+                }
+            ],
+            "sent": {
+                "email": "new@example.com",
+                "phone": "",
+                "external_reference": ""
+            },
+            "signedOnly": {
+                "customer": "8a2b4c6d8e0f1"
+            },
+            "signature_v2": "ZCxyhjNRIkw9UtZMxFJn7bT/nkttG7m6Tc5Xyg5KEPc=",
+            "signed_text_v2": "request:integration.v2.customers.update\ncustomer=8a2b4c6d8e0f1\nemail=new@example.com\nexternal_reference=\nphone="
+        },
+        {
+            "name": "customers.delete",
+            "resource": "customers",
+            "method": "delete",
+            "transport": "query",
+            "operation": "integration.v2.customers.destroy",
+            "args": [
+                "8a2b4c6d8e0f1"
+            ],
+            "sent": [],
+            "signedOnly": {
+                "customer": "8a2b4c6d8e0f1"
+            },
+            "signature_v2": "9ZistszARGXZJeNXQC0ztpECJWu2LxZO2VEW/XyILj0=",
+            "signed_text_v2": "request:integration.v2.customers.destroy\ncustomer=8a2b4c6d8e0f1"
+        },
+        {
+            "name": "customers.stats with a series",
+            "resource": "customers",
+            "method": "stats",
+            "transport": "query",
+            "operation": "integration.v2.customers.stats",
+            "args": [
+                {
+                    "from": "2026-01-01",
+                    "to": "2026-12-31",
+                    "granularity": "month"
+                }
+            ],
+            "sent": {
+                "from": "2026-01-01",
+                "to": "2026-12-31",
+                "granularity": "month"
+            },
+            "signedOnly": [],
+            "signature_v2": "dUoNVyAOZlxj0JdR8pfg49fBsxxRsha9PLeGZe4KeSg=",
+            "signed_text_v2": "request:integration.v2.customers.stats\nfrom=2026-01-01\ngranularity=month\nto=2026-12-31"
+        },
+        {
+            "name": "customers.retrieveStats",
+            "resource": "customers",
+            "method": "retrieveStats",
+            "transport": "query",
+            "operation": "integration.v2.customers.customer-stats",
+            "args": [
+                "8a2b4c6d8e0f1",
+                {
+                    "from": "2026-05-01",
+                    "to": "2026-05-31"
+                }
+            ],
+            "sent": {
+                "from": "2026-05-01",
+                "to": "2026-05-31"
+            },
+            "signedOnly": {
+                "customer": "8a2b4c6d8e0f1"
+            },
+            "signature_v2": "bCT+Pab4/pykZ1DTloOyzcUl6o5ltDA8z9ou/xuFsxw=",
+            "signed_text_v2": "request:integration.v2.customers.customer-stats\ncustomer=8a2b4c6d8e0f1\nfrom=2026-05-01\nto=2026-05-31"
+        },
+        {
+            "name": "customers.retrieveStats with no parameters",
+            "resource": "customers",
+            "method": "retrieveStats",
+            "transport": "query",
+            "operation": "integration.v2.customers.customer-stats",
+            "args": [
+                "8a2b4c6d8e0f1"
+            ],
+            "sent": [],
+            "signedOnly": {
+                "customer": "8a2b4c6d8e0f1"
+            },
+            "signature_v2": "851LPIw/zn90Z9UP44fGvjf/MEPBQViauH4Fpn0bVIU=",
+            "signed_text_v2": "request:integration.v2.customers.customer-stats\ncustomer=8a2b4c6d8e0f1"
+        },
+        {
+            "name": "customers.top",
+            "resource": "customers",
+            "method": "top",
+            "transport": "query",
+            "operation": "integration.v2.customers.top",
+            "args": [
+                {
+                    "limit": 3
+                }
+            ],
+            "sent": {
+                "limit": "3"
+            },
+            "signedOnly": [],
+            "signature_v2": "j0l1RReEgOIBrsEMwsF48KLKGBmpLRXptND4VeFMSQM=",
+            "signed_text_v2": "request:integration.v2.customers.top\nlimit=3"
         }
     ],
     "returnLinks": [

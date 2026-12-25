@@ -79,4 +79,13 @@ export type {
   ProductStatsSeriesEntry,
   TopProductEntry,
   TopProducts,
+  CreateCustomerParams,
+  UpdateCustomerParams,
+  Customer,
+  CustomersStats,
+  CustomersStatsSeriesEntry,
+  CustomerStats,
+  CustomerStatsSeriesEntry,
+  TopCustomerEntry,
+  TopCustomers,
 } from './record-types';
