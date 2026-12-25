@@ -358,8 +358,9 @@ export class ReturnLinks {
    * its query after the first `?`; anything else is the query itself. A raw `#` is
    * refused in every form, because a browser never sends a fragment to a server and
    * the server percent-encodes `#` inside a value, so a link that has one was not
-   * taken from a request. A raw `?` inside a bare query is refused for the same
-   * reason: the server encodes it.
+   * taken from a request. A raw `?` inside the query is refused for the same
+   * reason, because the server encodes it: in a bare query any `?` is refused, and
+   * in a URL or a path any `?` after the first one is refused.
    */
   private queryOf(link: string): string {
     if (link.includes('#')) {
