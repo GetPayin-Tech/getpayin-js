@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { GetpayinClient } from '../src/client';
-import { GetpayinApiError, GetpayinIdempotencyKeyError } from '../src/errors';
+import {
+  GetpayinApiError,
+  GetpayinChargeAlreadySubmittedError,
+  GetpayinIdempotencyKeyError,
+} from '../src/errors';
 import { bodyOf, fakeFetch } from './helpers';
 import type { FakeResponse } from './helpers';
 import golden from './fixtures/golden-signatures-v2.json';
@@ -141,6 +145,24 @@ describe('vcc.charge', () => {
     await expect(
       getpayin.vcc.charge({ ...CARD, items: [{ productId: 'p1', quantity: 1 }] }),
     ).rejects.toBeInstanceOf(GetpayinApiError);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('maps the already-submitted answer, with the server fields list, and never retries it', async () => {
+    const message = 'This charge was already submitted with the same idempotency key.';
+    const { getpayin, calls } = setup(() => ({
+      status: 422,
+      json: { success: false, message, fields: [] },
+    }));
+
+    const error = await getpayin.vcc
+      .charge({ ...CARD, items: [{ productId: 'p1', quantity: 1 }] }, { idempotencyKey: 'v-2' })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(GetpayinChargeAlreadySubmittedError);
+    expect(error).toBeInstanceOf(GetpayinApiError);
+    expect((error as GetpayinApiError).status).toBe(422);
+    expect((error as Error).message).toBe(message);
     expect(calls).toHaveLength(1);
   });
 });
