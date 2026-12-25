@@ -628,9 +628,10 @@ export interface WebhookPayload {
  * field the signature covers is authenticated, `event` included. At version 1
  * only `success`, `invoiceId` and `invoiceStatus` are: `event` is left undefined
  * because version 1 does not cover the event name (the name the payload claims
- * is in `unverifiedEvent`), `message` is left undefined because version 1 cannot
- * tell where it ends (the text the payload claims is in `unverifiedMessage`),
- * and the fields after it stay on `raw` only.
+ * is in `unverifiedEvent`), `message` is left undefined because the SDK
+ * trusts more fields under version 2, which binds each value to its field (the
+ * text the payload claims is in `unverifiedMessage`), and the fields after it
+ * stay on `raw` only.
  *
  * `eventTriggeredAt`, `timezone`, `authCode`, `refundAmount` and `refundCurrency`
  * are delivered outside both signatures. Read them as information, not proof.

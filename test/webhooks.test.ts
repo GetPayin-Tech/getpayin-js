@@ -382,6 +382,24 @@ describe('version 1 verification, when signature_v2 is absent', () => {
     expect(webhooks.isValid(payload)).toBe(true);
   });
 
+  it('refuses a version 1 payload whose core fields have the wrong shape', () => {
+    const signed = buildSignature(['1', '4512', 'PAID', 'Payment successful', '1057'], HASH_TOKEN);
+
+    const forged: WebhookPayload = {
+      event: 'invoice.paid',
+      success: '' as never,
+      invoice_id: 14512,
+      invoice_status: 'PAID',
+      message: 'Payment successful1057',
+      signature: signed,
+    };
+
+    expect(buildSignature(['', '14512', 'PAID', 'Payment successful1057'], HASH_TOKEN)).toBe(
+      signed,
+    );
+    expect(() => webhooks.verify(forged)).toThrow(GetpayinSignatureError);
+  });
+
   it.each([
     ['a success that is not 0 or 1', { success: 2 }],
     ['a success that is empty', { success: '' }],

@@ -60,7 +60,7 @@ describe('version 2 checks the field names', () => {
     expect(webhooks.isValid(genuine as never)).toBe(true);
   });
 
-  it('refuses a key that folds the event line into the next field name', () => {
+  it('refuses a field name that holds a separator and a value (event)', () => {
     const forged = reshaped((p) => {
       delete p.event;
       delete p.external_reference;
@@ -70,7 +70,7 @@ describe('version 2 checks the field names', () => {
     expect(() => webhooks.verify(forged as never)).toThrow(GetpayinSignatureError);
   });
 
-  it('refuses a key that folds the message line into invoice_status', () => {
+  it('refuses a field name that holds a separator and a value (invoice_status)', () => {
     const forged = reshaped((p) => {
       delete p.invoice_status;
       delete p.message;

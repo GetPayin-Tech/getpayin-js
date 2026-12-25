@@ -65,7 +65,7 @@ const MANDATE_SIGNED = ['mandate_id', 'external_reference', 'subscription_status
  * details — and only when the card was actually vaulted, so a failed
  * tokenization signs the first two alone.
  *
- * Order matters because the signature is a separator-less concatenation: on an
+ * Order matters because version 1 signs the values in a fixed sequence: on an
  * event with no mandate, `external_reference` is signed AFTER `tokenization_id`,
  * not at the position it holds on a subscription event.
  */
@@ -101,8 +101,8 @@ export interface VerifyOptions {
  * Every delivery carries two signatures. `signature_v2` signs each field by
  * name together with the event name, under the `webhook` context, so the event
  * name is authenticated. `signature` (version 1) does not
- * cover the event name; it is checked only when `signature_v2` is
- * absent, and then only against the exact shape the server sends.
+ * cover the event name; it is checked only when `signature_v2` is absent, and
+ * then only against the exact shape the server sends.
  */
 export class Webhooks {
   constructor(private readonly config: ResolvedConfig) {}
@@ -228,10 +228,10 @@ export class Webhooks {
    * Refuse a payload that does not have the shape the server sends before a
    * version 1 signature is even compared.
    *
-   * The four core fields must have their real shapes before version 1 is
-   * compared:
-   * `success` is one digit, `invoice_id` is digits, and `invoice_status` is one
-   * of a closed list.
+   * Version 2 binds each value to its field and to the event, so the SDK trusts
+   * more fields under it. Under version 1 the core fields are pinned to their
+   * real shapes: `success` is one digit, `invoice_id` is digits, and
+   * `invoice_status` is one of a closed list.
    */
   private assertVersionOneShape(payload: WebhookPayload): void {
     const valid = hasValidCoreShape({
@@ -330,8 +330,10 @@ export class Webhooks {
   /**
    * The event for a payload that only a version 1 signature vouched for. Only
    * `success`, `invoiceId` and `invoiceStatus` are trusted, because their shapes
-   * are fixed. `message`, the fields after it (a reference, a mandate or card detail)
-   * and the event name are not read as verified. The claimed event name is on `unverifiedEvent` and the
+   * are fixed. Version 2 binds each value to its field and to the event, so the
+   * SDK trusts more fields under it: `message`, the fields after it (a
+   * reference, a mandate or card detail) and the event name are not trusted
+   * here. The claimed event name is on `unverifiedEvent` and the
    * claimed message on `unverifiedMessage`; the rest stay on `raw`.
    */
   private toLegacyEvent(payload: WebhookPayload): WebhookEvent {

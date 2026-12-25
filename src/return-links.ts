@@ -29,10 +29,9 @@ export type ReturnLinkContext = Extract<SignatureContext, 'redirect' | 'app_retu
  *   When the key is present, the link's `state` must equal it, and an undefined
  *   or empty value is refused. Leave the key out to skip the check.
  * - `requireSignatureV2`: a link that carries no `signature_v2` is refused unless
- *   this is `false`, which falls back to the version 1 signature. Version 1
- *   cannot vouch for `message` or `externalReference`, and a payer could strip
- *   `signature_v2` from their own link, so leave it on unless your integration
- *   does not send version 2.
+ *   this is `false`, which falls back to the version 1 signature. Version 2
+ *   binds each value to its field, so the SDK trusts more fields under it: leave
+ *   this on unless your integration does not send version 2.
  */
 export interface VerifyReturnLinkOptions {
   context: ReturnLinkContext;

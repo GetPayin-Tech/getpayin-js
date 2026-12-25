@@ -21,7 +21,9 @@ const KNOWN_INVOICE_STATUSES: ReadonlySet<string> = new Set([
  * whole number, `invoice_status` is one of the known statuses, and `message` is
  * text or absent.
  *
- * Version 1 is trusted only for these four fields, and only in these shapes.
+ * Version 2 binds each value to its field and to the event, so the SDK trusts
+ * more fields under it. Under version 1 the core fields are held to their real
+ * shapes before the signature is compared.
  */
 export function hasValidCoreShape(fields: {
   success: unknown;
