@@ -171,8 +171,11 @@ function assertIdempotencyKey(key: string | undefined): void {
   }
 }
 
-/** Whether the failure is worth another attempt. */
-function isTransient(error: unknown, signal?: AbortSignal): boolean {
+/**
+ * Whether the failure is worth another attempt. Exported for tests only: no
+ * public call can produce an unknown-outcome error with a retryable status.
+ */
+export function isTransient(error: unknown, signal?: AbortSignal): boolean {
   if (signal?.aborted) {
     return false;
   }
