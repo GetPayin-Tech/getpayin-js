@@ -48,3 +48,10 @@ export type {
 } from './types';
 
 export type { VerifyOptions } from './webhooks';
+
+export type {
+  ReturnLinkInput,
+  ReturnLinkContext,
+  VerifyReturnLinkOptions,
+  VerifiedReturnLink,
+} from './return-links';

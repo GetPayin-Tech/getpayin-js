@@ -4,6 +4,7 @@ import { Cards } from './resources/cards';
 import { Invoices } from './resources/invoices';
 import { Payments } from './resources/payments';
 import { Recurring } from './resources/recurring';
+import { ReturnLinks } from './return-links';
 import { Vcc } from './resources/vcc';
 import { Webhooks } from './webhooks';
 
@@ -17,6 +18,7 @@ import { Webhooks } from './webhooks';
  * - `cards` — tokenize, charge, and revoke stored cards.
  * - `recurring` — create and manage recurring mandates.
  * - `webhooks` — verify inbound webhook signatures.
+ * - `returnLinks` — verify the browser redirect and app return link.
  *
  * @example
  * const getpayin = new GetpayinClient({ publicToken, hashToken });
@@ -35,6 +37,8 @@ export class GetpayinClient {
 
   readonly webhooks: Webhooks;
 
+  readonly returnLinks: ReturnLinks;
+
   constructor(config: GetpayinClientConfig) {
     const resolved = resolveConfig(config);
 
@@ -44,5 +48,6 @@ export class GetpayinClient {
     this.cards = new Cards(resolved);
     this.recurring = new Recurring(resolved);
     this.webhooks = new Webhooks(resolved);
+    this.returnLinks = new ReturnLinks(resolved);
   }
 }

@@ -1,5 +1,6 @@
 import { coerceToString } from './coerce';
 import type { ResolvedConfig } from './config';
+import { hasValidCoreShape } from './internal/core-fields';
 import { GetpayinError, GetpayinSignatureError } from './errors';
 import { buildSignature, buildSignatureV2, signaturesEqual } from './signature';
 import type { WebhookEvent, WebhookPayload } from './types';
@@ -21,23 +22,6 @@ const UNSIGNED = [
   'refund_amount',
   'refund_currency',
 ] as const;
-
-/**
- * Every `invoice_status` a webhook can carry on the version 1 path: the paid
- * statuses, plus the authorization statuses a held payment reports.
- */
-const KNOWN_INVOICE_STATUSES: ReadonlySet<string> = new Set([
-  'UNPAID',
-  'PARTIALLY_PAID',
-  'PARTIALLY_CAPTURED',
-  'PAID',
-  'VOIDED',
-  'REVERSED',
-  'REFUNDED',
-  'PARTIALLY_REFUNDED',
-  'AUTHORIZED',
-  'CAPTURED',
-]);
 
 /**
  * The fields a recurring mandate adds, in the order the server adds them.
@@ -223,19 +207,14 @@ export class Webhooks {
    * of a closed list.
    */
   private assertVersionOneShape(payload: WebhookPayload): void {
-    const success = payload.success as unknown;
-    const invoiceId = payload.invoice_id as unknown;
-    const status = payload.invoice_status as unknown;
-    const message = payload.message as unknown;
+    const valid = hasValidCoreShape({
+      success: payload.success,
+      invoiceId: payload.invoice_id,
+      invoiceStatus: payload.invoice_status,
+      message: payload.message,
+    });
 
-    const successOk = success === 0 || success === 1 || success === '0' || success === '1';
-    const invoiceIdOk =
-      (typeof invoiceId === 'number' && Number.isSafeInteger(invoiceId) && invoiceId > 0) ||
-      (typeof invoiceId === 'string' && /^[1-9][0-9]{0,17}$/.test(invoiceId));
-    const statusOk = typeof status === 'string' && KNOWN_INVOICE_STATUSES.has(status);
-    const messageOk = message === undefined || message === null || typeof message === 'string';
-
-    if (!successOk || !invoiceIdOk || !statusOk || !messageOk) {
+    if (!valid) {
       throw new GetpayinSignatureError('Webhook payload does not have the expected shape.');
     }
   }

@@ -608,6 +608,115 @@
             "signed_text_v2": "request:integration.v2.tokens.charge\ncard_token=tok_abc\ninitiator=merchant\nitems.0.product_id=prod0\nitems.0.quantity=1\nitems.1.product_id=prod1\nitems.1.quantity=2\nitems.10.product_id=prod10\nitems.10.quantity=11\nitems.11.product_id=prod11\nitems.11.quantity=12\nitems.2.product_id=prod2\nitems.2.quantity=3\nitems.3.product_id=prod3\nitems.3.quantity=4\nitems.4.product_id=prod4\nitems.4.quantity=5\nitems.5.product_id=prod5\nitems.5.quantity=6\nitems.6.product_id=prod6\nitems.6.quantity=7\nitems.7.product_id=prod7\nitems.7.quantity=8\nitems.8.product_id=prod8\nitems.8.quantity=9\nitems.9.product_id=prod9\nitems.9.quantity=10"
         }
     ],
+    "returnLinks": [
+        {
+            "name": "redirect, paid, with an auth code and a state",
+            "context": "redirect",
+            "url": "https://shop.example.com/return?order=5&success=1&invoice_id=4512&invoice_status=PAID&message=Payment+successful&signature=vpvXRLn0huwtz%2FREtx71Cstiv9BfmVu2V%2BG7t2yv%2Bmg%3D&signature_v2=E671YAYtCS5z7WGdu79eAsL6rD7hieNANlWV8rqnnHQ%3D&auth_code=A1B2C3&state=Ab12_-xyz",
+            "signature": "vpvXRLn0huwtz/REtx71Cstiv9BfmVu2V+G7t2yv+mg=",
+            "signature_v2": "E671YAYtCS5z7WGdu79eAsL6rD7hieNANlWV8rqnnHQ=",
+            "signed_text_v2": "redirect\ninvoice_id=4512\ninvoice_status=PAID\nmessage=Payment successful\nsuccess=1",
+            "fields": {
+                "success": 1,
+                "invoice_id": 4512,
+                "invoice_status": "PAID",
+                "message": "Payment successful"
+            },
+            "unsigned": {
+                "auth_code": "A1B2C3",
+                "state": "Ab12_-xyz"
+            }
+        },
+        {
+            "name": "redirect, paid, with an external_reference and a saved card",
+            "context": "redirect",
+            "url": "https://shop.example.com/return?success=1&invoice_id=4512&invoice_status=PAID&message=Payment+successful&external_reference=1057&signature=%2BzL5OG5KLm8w8dS2aCjT5uBS7ULB7zirJSu%2FqVczwv8%3D&signature_v2=nHlLRSN3Z%2B9exFqDr0yyGJREUHmawmxQKeWflRszLzo%3D&auth_code=A1B2C3&card_token=CRD-9a07&state=Zz09",
+            "signature": "+zL5OG5KLm8w8dS2aCjT5uBS7ULB7zirJSu/qVczwv8=",
+            "signature_v2": "nHlLRSN3Z+9exFqDr0yyGJREUHmawmxQKeWflRszLzo=",
+            "signed_text_v2": "redirect\nexternal_reference=1057\ninvoice_id=4512\ninvoice_status=PAID\nmessage=Payment successful\nsuccess=1",
+            "fields": {
+                "success": 1,
+                "invoice_id": 4512,
+                "invoice_status": "PAID",
+                "message": "Payment successful",
+                "external_reference": "1057"
+            },
+            "unsigned": {
+                "auth_code": "A1B2C3",
+                "card_token": "CRD-9a07",
+                "state": "Zz09"
+            }
+        },
+        {
+            "name": "redirect, declined, with a message that needs encoding",
+            "context": "redirect",
+            "url": "https://shop.example.com/return?success=0&invoice_id=4513&invoice_status=UNPAID&message=Card+declined%3A+insufficient+funds+%26+more+%C3%A9%2B1&signature=TeLrNnwahaVAtn8paN55U1OmsNXUsTox64F2aKjFGE0%3D&signature_v2=zT3er1MI0Ad25I6mK28x9OnPGFcLMmw99mHUEHxeEf0%3D",
+            "signature": "TeLrNnwahaVAtn8paN55U1OmsNXUsTox64F2aKjFGE0=",
+            "signature_v2": "zT3er1MI0Ad25I6mK28x9OnPGFcLMmw99mHUEHxeEf0=",
+            "signed_text_v2": "redirect\ninvoice_id=4513\ninvoice_status=UNPAID\nmessage=Card declined: insufficient funds & more é+1\nsuccess=0",
+            "fields": {
+                "success": 0,
+                "invoice_id": 4513,
+                "invoice_status": "UNPAID",
+                "message": "Card declined: insufficient funds & more é+1"
+            },
+            "unsigned": []
+        },
+        {
+            "name": "redirect, authorization held",
+            "context": "redirect",
+            "url": "https://shop.example.com/return?success=1&invoice_id=4600&invoice_status=AUTHORIZED&message=Authorized&signature=jbOlALA1if1iw31agnCoe6zpn9aR9DizjxU48YadwI4%3D&signature_v2=79TfzoWKJAAvklBOjoJWZa2VJ6x8doVh2OOgMWeCs9k%3D&auth_code=Z9",
+            "signature": "jbOlALA1if1iw31agnCoe6zpn9aR9DizjxU48YadwI4=",
+            "signature_v2": "79TfzoWKJAAvklBOjoJWZa2VJ6x8doVh2OOgMWeCs9k=",
+            "signed_text_v2": "redirect\ninvoice_id=4600\ninvoice_status=AUTHORIZED\nmessage=Authorized\nsuccess=1",
+            "fields": {
+                "success": 1,
+                "invoice_id": 4600,
+                "invoice_status": "AUTHORIZED",
+                "message": "Authorized"
+            },
+            "unsigned": {
+                "auth_code": "Z9"
+            }
+        },
+        {
+            "name": "app return link, with an external_reference",
+            "context": "app_return",
+            "url": "https://pay.example.com/integration/app-return?success=1&invoice_id=4512&invoice_status=PAID&message=Payment+successful&external_reference=1057&signature=%2BzL5OG5KLm8w8dS2aCjT5uBS7ULB7zirJSu%2FqVczwv8%3D&signature_v2=WoLnpZYY7AKAtUCFzRC2nWyBz4nuOexsBBc9zNMWz8g%3D&card_token=CRD-9a07&state=Zz09",
+            "signature": "+zL5OG5KLm8w8dS2aCjT5uBS7ULB7zirJSu/qVczwv8=",
+            "signature_v2": "WoLnpZYY7AKAtUCFzRC2nWyBz4nuOexsBBc9zNMWz8g=",
+            "signed_text_v2": "app_return\nexternal_reference=1057\ninvoice_id=4512\ninvoice_status=PAID\nmessage=Payment successful\nsuccess=1",
+            "fields": {
+                "success": 1,
+                "invoice_id": 4512,
+                "invoice_status": "PAID",
+                "message": "Payment successful",
+                "external_reference": "1057"
+            },
+            "unsigned": {
+                "card_token": "CRD-9a07",
+                "state": "Zz09"
+            }
+        },
+        {
+            "name": "app deep link, empty message is dropped from the query",
+            "context": "app_return",
+            "url": "myapp://payment-return?source=checkout&success=1&invoice_id=4512&invoice_status=PAID&external_reference=1057&signature=u9jEv88%2BmzfmL%2F7BwQ3IXE3aGL9BBFovzK2%2FB92PPUk%3D&signature_v2=Kwr%2B2ogRUVu%2Bor4nHaCw30klYN6J1Ilf8LKY%2Brhksbk%3D&state=Zz09",
+            "signature": "u9jEv88+mzfmL/7BwQ3IXE3aGL9BBFovzK2/B92PPUk=",
+            "signature_v2": "Kwr+2ogRUVu+or4nHaCw30klYN6J1Ilf8LKY+rhksbk=",
+            "signed_text_v2": "app_return\nexternal_reference=1057\ninvoice_id=4512\ninvoice_status=PAID\nmessage=\nsuccess=1",
+            "fields": {
+                "success": 1,
+                "invoice_id": 4512,
+                "invoice_status": "PAID",
+                "message": null,
+                "external_reference": "1057"
+            },
+            "unsigned": {
+                "state": "Zz09"
+            }
+        }
+    ],
     "trimmedCodePoints": [
         0,
         9,
