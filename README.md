@@ -153,6 +153,17 @@ Every product must be priced in one currency. `currency` is optional with
 (in place of `price`, `product` and `currency`) and on `vcc.charge` (in place of
 `price` and `product`, with `currencyId` optional).
 
+A property typed `T | undefined` cannot satisfy these union params, so build an
+optional `customerId` or `items` with a conditional spread:
+
+```ts
+const params = {
+  ...(id ? { customerId: id } : { firstName, lastName, email }),
+  ...(items ? { items } : { orderTitle, orderAmount, currency }),
+  redirectionUrl: 'https://shop.example.com/return',
+};
+```
+
 A call that does not use `customerId` or `items` sends exactly the body and
 signatures it always sent.
 
