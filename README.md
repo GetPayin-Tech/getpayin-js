@@ -708,11 +708,23 @@ app integration, to your app's return link) with the outcome on the address.
 string, a `URL`, or the parameters as an object.
 
 The `redirectionUrl` you register for a payment must not contain a `#fragment`.
-The result parameters are added to it as a query string, and a fragment would
-hide them from your server.
+The result parameters are added to it as a query string, and browsers never send a
+fragment to a server. For the same reason `verify` refuses a string that contains a
+raw `#`, and a query that contains a raw `?` (the server percent-encodes both).
+
+On a server, pass the parsed object your framework already gives you, such as
+Express's `req.query`, the `searchParams` of a Next.js request, or a
+`URLSearchParams` built from the incoming URL, and act only on the values of the
+result (`link.success`, `link.invoiceId`, and so on), never on the request
+parameters. That way the values you use are the values that were verified. Do not
+check the raw string and then read `req.query`: Express's `qs` parser stops at
+`parameterLimit` (1000 by default), so the parsed object can lack or differ from
+what the string holds. A repeated name or a bracketed name (`a[]=1`, `a[b]=1`)
+becomes an array or an object there, and `verify` refuses an array or an object
+for a parameter it reads. `URLSearchParams` and `qs` both decode `+` as a space.
 
 ```ts
-const link = getpayin.returnLinks.verify(request.url, {
+const link = getpayin.returnLinks.verify(req.query, {
   context: 'redirect', // 'app_return' for a mobile app's return link
   expectedState: sessionStore.returnState, // the returnState you sent
   // requireSignatureV2: false, // only if your integration does not send signature_v2
