@@ -645,8 +645,16 @@ check your records or the webhook before you charge again. The SDK never retries
 it.
 
 `GetpayinChargeUnconfirmedError` and `GetpayinChargeAlreadySubmittedError` both
-extend `GetpayinOutcomeUnknownError`, so one `catch` handles every case where the
-outcome of a write is unknown. The SDK never retries any of them.
+extend `GetpayinOutcomeUnknownError`, so one `catch` handles the unknown outcomes
+the SDK can recognize. The SDK never retries any of them.
+
+It does not cover every unknown outcome. A timeout or a cut-off body on a write
+that was not retried (no key, retries used up, or `payments.settle`,
+`payments.void` and `payments.reverseAuthorization`) is a `GetpayinConnectionError`,
+and a 5xx such as 502 or 504 on such a write is a plain `GetpayinApiError`. The
+request may have been applied in both cases. After either one on a write, check
+`payments.checkStatus` or wait for the webhook before you send it again, unless
+you resend a keyed call with the same key.
 
 A `2xx` answer whose body is not a JSON object holding a `data` object (not JSON,
 `{}`, `{"success":true}`, `data: null`, or a list) is handled by the call that got
@@ -737,8 +745,10 @@ fragment to a server.
 
 A string you pass to `verify` must start with `scheme://` or `/`, or be a bare
 query (one leading `?` is allowed, so `location.search` works as it is). `verify`
-refuses a string with a second `?`, and any string with a `#`, because the server
-percent-encodes both. If your return scheme has a query of its own, it must
+refuses a string with a `#`, and a string with a `?` in its query, because the
+server percent-encodes both. For a URL or path the query starts at the first `?`,
+so a second `?` is refused. For a bare query only one leading `?` is allowed, so
+a bare query with any other `?` is refused, with or without a leading one. If your return scheme has a query of its own, it must
 percent-encode `?` and `#`.
 
 On a server, pass the parsed object your framework already gives you, such as
@@ -797,7 +807,7 @@ Every failure is a subclass of `GetpayinError`:
 | `GetpayinChargeUnconfirmedError`      | A `GetpayinOutcomeUnknownError` for a `vcc.charge` 422 with `unconfirmed: true` (`charge_unconfirmed`): the bank did not answer, or an earlier attempt for the same card and amount is still unanswered, so the card may already be charged. It is not a decline. Also thrown, with the real status, when `cards.charge`, `cards.completeAuthentication` or `vcc.charge` gets a 2xx answer that is not a JSON object holding a `data` object. Check your records or the webhook before charging again. The SDK never retries it. |
 | `GetpayinValidationError`             | Thrown before sending when the parameters cannot make a valid call (a US or CA address without its state, an idempotency key over 64 characters or not printable ASCII, a missing payer field, bad `items`). Carries `field`.                                                                                                                                                                                                                                                                                                    |
 | `GetpayinSignatureError`              | A webhook signature did not verify.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `GetpayinConnectionError`             | Network failure, timeout, or a response body that was cut off or stalled (no complete HTTP response). Separate from the unknown-outcome errors.                                                                                                                                                                                                                                                                                                                                                                                  |
+| `GetpayinConnectionError`             | Network failure, timeout, or a response body that was cut off or stalled (no complete HTTP response). Separate from the unknown-outcome errors. On a write the request may have been applied: check `payments.checkStatus` or wait for the webhook before sending again, unless it is a keyed call you resend with the same key.                                                                                                                                                                                                 |
 
 ```ts
 import { GetpayinApiError } from '@getpayin/getpayin';

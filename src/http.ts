@@ -12,6 +12,9 @@ import {
 } from './errors';
 import { VERSION } from './version';
 
+/** What a 2xx answer without a `data` object means for a call. */
+export type UnreadableKind = 'charge' | 'outcome' | 'read';
+
 /**
  * Options for a single API request.
  *
@@ -40,9 +43,6 @@ import { VERSION } from './version';
  *   changes nothing. Each carries the real status. Unset, a GET is `'read'` and
  *   any other call returns the body as it came.
  */
-/** What a 2xx answer without a `data` object means for a call. */
-export type UnreadableKind = 'charge' | 'outcome' | 'read';
-
 export interface RequestOptions {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   path: string;

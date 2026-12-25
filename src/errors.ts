@@ -166,7 +166,13 @@ export class GetpayinIdempotencyKeyError extends GetpayinApiError {
  *
  * Check the invoice with `payments.checkStatus` or wait for its webhook before
  * you send the request again. The SDK never retries any error in this family.
- * Catch it to handle every unknown-outcome case in one place.
+ *
+ * It does not cover every unknown outcome. A timeout or a cut-off body on a write
+ * that was not retried (no key, retries used up, or settle, void and reverse) is
+ * a {@link GetpayinConnectionError}, and a 5xx on such a write is a plain
+ * {@link GetpayinApiError}. The request may have been applied in both cases, so
+ * check `payments.checkStatus` or wait for the webhook before you send it again,
+ * unless you resend a keyed call with the same key.
  */
 export class GetpayinOutcomeUnknownError extends GetpayinApiError {
   constructor(message: string, params: ConstructorParameters<typeof GetpayinApiError>[1]) {
