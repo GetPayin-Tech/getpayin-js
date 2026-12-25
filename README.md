@@ -702,7 +702,11 @@ What you can trust on the result:
 After paying, the payer is sent back to your `redirectionUrl` (or, for a mobile
 app integration, to your app's return link) with the outcome on the address.
 `returnLinks.verify` checks it the same way, and takes the link itself, its query
-string, a `URL`, or the parameters as an object:
+string, a `URL`, or the parameters as an object.
+
+The `redirectionUrl` you register for a payment must not contain a `#fragment`.
+The result parameters are added to it as a query string, and a fragment would
+hide them from your server.
 
 ```ts
 const link = getpayin.returnLinks.verify(request.url, {
