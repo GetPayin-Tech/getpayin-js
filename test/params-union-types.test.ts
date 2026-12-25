@@ -78,7 +78,7 @@ function optionalItems(items: Array<{ productId: string; quantity: number }> | u
   const order = { orderTitle: 'Order', orderAmount: '10.00', currency: 'USD' } as const;
 
   // @ts-expect-error a possibly undefined items satisfies neither charge variant
-  const direct: CreateInvoiceParams = { ...payer, items, ...order };
+  const direct: CreateInvoiceParams = { ...payer, items };
 
   const spread: CreateInvoiceParams = { ...payer, ...(items ? { items } : order) };
 
