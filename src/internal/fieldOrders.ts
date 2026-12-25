@@ -11,19 +11,20 @@ import type {
 
 /**
  * The signed-field registry. Each entry lists the request fields for one
- * endpoint in the EXACT order the server concatenates them when it rebuilds the
- * HMAC signature (the FormRequest `rules()` order, minus `token`/`signature`,
- * and minus `payment_mode` where noted). Getting this order right is the whole
- * job of the SDK — see the source FormRequests under
- * app/Http/Requests/Application/ExternalPaymentIntegration.
+ * endpoint in the EXACT order they are concatenated into the HMAC signature
+ * (the endpoint's documented field order, minus `token`/`signature`, and minus
+ * `payment_mode` where noted). Getting this order right is the whole job of the
+ * SDK.
  *
- * Rules encoded here, mirroring the server:
+ * Rules encoded here, matching GetPayIn:
  *  - Absent optional fields (undefined/null at call time) are skipped entirely,
  *    contributing nothing to the body or the signature.
  *  - `signed: false` fields (payment_mode) are sent in the body but excluded
  *    from the signature.
- *  - `countryStateBlock` appends the per-country state fields after the listed
- *    fields: US -> us_state, postal_code; CA -> canada_state, postal_code.
+ *  - `countryStateBlock` adds the per-country state fields after the field named
+ *    by `countryStateAfter`: US -> us_state, postal_code; CA -> canada_state,
+ *    postal_code.
+ *  - `items` is signed after every other field, in both versions.
  *
  * Each spec is parameterised by the SDK request type it belongs to, so `sdk`
  * keys are checked against that interface: renaming a field on the params type
@@ -38,12 +39,19 @@ import type {
  * `false` for fields such as `payment_mode` that are sent but excluded.
  * `uppercase` marks a field the server upper-cases before it verifies, such as
  * the `tokens/init` currency, so the SDK signs and sends the upper-cased value.
+ * `skipBlank` marks a field the server treats as not sent when it is empty
+ * after trimming (`customer_id` on `init`): it is neither sent nor signed.
+ * `items` marks the list of saved products a payment may carry: it is sent as a
+ * list and signed one `product_id` and one `quantity` per entry, after every
+ * other field.
  */
 export interface FieldSpec<P> {
   sdk: keyof P & string;
   wire: string;
   signed?: boolean;
   uppercase?: boolean;
+  skipBlank?: boolean;
+  items?: boolean;
 }
 
 /**
@@ -51,7 +59,8 @@ export interface FieldSpec<P> {
  * GetPayIn gives it, which version 2 signatures are bound to), the ordered
  * `fields`, and
  * `countryStateBlock`, which appends the per-country state fields
- * (us_state/canada_state + postal_code) after `fields`.
+ * (us_state/canada_state + postal_code) right after the field named by
+ * `countryStateAfter` (a wire name), or after the last field when none is named.
  */
 export interface EndpointSpec<P> {
   method: 'POST';
@@ -59,6 +68,7 @@ export interface EndpointSpec<P> {
   operation: string;
   fields: FieldSpec<P>[];
   countryStateBlock?: boolean;
+  countryStateAfter?: string;
 }
 
 export const INVOICE_CREATE: EndpointSpec<CreateInvoiceParams> = {
@@ -79,9 +89,14 @@ export const INVOICE_CREATE: EndpointSpec<CreateInvoiceParams> = {
     { sdk: 'redirectionUrl', wire: 'redirection_url' },
     { sdk: 'webhookUrl', wire: 'webhook_url' },
     { sdk: 'orderDetails', wire: 'order_details' },
+    { sdk: 'customerId', wire: 'customer_id', skipBlank: true },
+    { sdk: 'items', wire: 'items', items: true },
     { sdk: 'paymentMode', wire: 'payment_mode', signed: false },
     { sdk: 'iframe', wire: 'iframe', signed: false },
+    { sdk: 'installmentsEnabled', wire: 'installments_enabled', signed: false },
+    { sdk: 'installments', wire: 'installments', signed: false },
     { sdk: 'tokenize', wire: 'tokenize', signed: false },
+    { sdk: 'tokenizationConsentText', wire: 'tokenization_consent_text', signed: false },
     { sdk: 'mode', wire: 'mode', signed: false },
     { sdk: 'externalReference', wire: 'external_reference', signed: false },
     { sdk: 'returnState', wire: 'return_state', signed: false },
@@ -130,6 +145,7 @@ export const VCC_CHARGE: EndpointSpec<VccChargeParams> = {
   path: '/api/v2/integration/vcc/charge',
   operation: 'integration.v2.vcc.charge',
   countryStateBlock: true,
+  countryStateAfter: 'city',
   fields: [
     { sdk: 'firstName', wire: 'first_name' },
     { sdk: 'lastName', wire: 'last_name' },
@@ -177,6 +193,7 @@ export const CARD_CHARGE: EndpointSpec<ChargeTokenParams> = {
   path: '/api/v2/integration/tokens/charge',
   operation: 'integration.v2.tokens.charge',
   countryStateBlock: true,
+  countryStateAfter: 'city',
   fields: [
     { sdk: 'cardToken', wire: 'card_token' },
     { sdk: 'initiator', wire: 'initiator' },

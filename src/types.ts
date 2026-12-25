@@ -76,6 +76,65 @@ export interface CaBillingAddress extends BillingAddress {
 }
 
 /**
+ * A saved product to charge, and how many of it. `productId` is the `id` the
+ * products endpoints return, at most 64 characters. `quantity` is a whole number
+ * from 1 to 10000.
+ */
+export interface PaymentItem {
+  productId: string;
+  quantity: number;
+}
+
+/** The fields `invoices.create` takes whichever way the payer and the amount are given. */
+export interface CreateInvoiceBase {
+  address?: string;
+  city?: string;
+  country?: string;
+  state?: string;
+  redirectionUrl?: string;
+  webhookUrl?: string;
+  orderDetails?: string;
+  paymentMode?: string;
+  iframe?: boolean | number;
+  installmentsEnabled?: boolean;
+  installments?: number;
+  tokenize?: boolean;
+  tokenizationConsentText?: string;
+  mode?: 'redirect' | 'fields';
+  externalReference?: string;
+  returnState?: string;
+}
+
+/**
+ * Who pays: a saved customer (`customerId`, with the name and email optional and
+ * unused), or a payer described by `firstName`, `lastName` and `email`, all three
+ * required.
+ */
+export type InvoicePayer =
+  | { customerId?: undefined; firstName: string; lastName: string; email: string }
+  | { customerId: string; firstName?: string; lastName?: string; email?: string };
+
+/**
+ * What is charged: an order (`orderTitle`, `orderAmount` and `currency`), or saved
+ * products (`items`). With `items`, `orderTitle` and `orderAmount` are refused and
+ * `currency` is optional: the products' currency is used, and when you send one
+ * it must be that currency.
+ */
+export type InvoiceCharge =
+  | {
+      items?: undefined;
+      orderTitle: string;
+      orderAmount: Numeric;
+      currency: CurrencyCode;
+    }
+  | {
+      items: PaymentItem[];
+      orderTitle?: undefined;
+      orderAmount?: undefined;
+      currency?: CurrencyCode;
+    };
+
+/**
  * Parameters for `invoices.create`. `redirectionUrl` and `webhookUrl` must be
  * HTTPS URLs on the integration's registered domain; `paymentMode`, `iframe`,
  * `tokenize`, `tokenizationConsentText`, `installmentsEnabled`, `installments`
@@ -131,6 +190,8 @@ export type CreateInvoiceParams = CreateInvoiceBase & InvoicePayer & InvoiceChar
 /**
  * The ways to complete a payment that `invoices.create` hands back.
  *
+ * `externalReference` is present when the call sent one, as the server stored it.
+ *
  * `tokenizationId` is present only when the call asked to keep the payer's card
  * (`tokenize: true`) and the account is allowed to. It names the run opened
  * against this payment; the card itself arrives on the `card_token.created`
@@ -141,6 +202,7 @@ export interface CreateInvoiceResult {
   checkoutUrl: string;
   invoiceId: number;
   expiresAt: string;
+  externalReference?: string;
   tokenizationId?: string;
   fields?: HostedFieldsHandoff;
 }

@@ -281,6 +281,249 @@
             "signed_text_v2": "request:integration.v2.init\naddress=\ncurrency=EGP\nemail=jane@example.com\nfirst_name=John\nlast_name=Doe\norder_amount=100.00\norder_details=line one\\nline two \\\\ end\norder_title=Basic plan"
         },
         {
+            "name": "init with a customer_id and no payer fields",
+            "spec": "INVOICE_CREATE",
+            "operation": "integration.v2.init",
+            "sdkInput": {
+                "customerId": "8a2b4c6d8e0f1",
+                "orderTitle": "Gold Plan",
+                "orderAmount": 250,
+                "currency": "USD"
+            },
+            "body": {
+                "order_title": "Gold Plan",
+                "order_amount": "250",
+                "currency": "USD",
+                "customer_id": "8a2b4c6d8e0f1"
+            },
+            "signature": "2ShIDlQSkKIOJPjHSpvVq3m9cTwcrOb7cK4fm10Pms8=",
+            "signature_v2": "IvAukAk1pMc6W1g+2m0wKt5JvFBZou4FENKX3lqU3fs=",
+            "signed_text_v2": "request:integration.v2.init\ncurrency=USD\ncustomer_id=8a2b4c6d8e0f1\norder_amount=250\norder_title=Gold Plan"
+        },
+        {
+            "name": "init with a customer_id after order_details, padded with spaces",
+            "spec": "INVOICE_CREATE",
+            "operation": "integration.v2.init",
+            "sdkInput": {
+                "firstName": "John",
+                "lastName": "Doe",
+                "email": "john@example.com",
+                "orderTitle": "Gold Plan",
+                "orderAmount": 250,
+                "address": "1 Main St",
+                "currency": "USD",
+                "orderDetails": "note",
+                "customerId": "  8a2b4c6d8e0f1 ",
+                "externalReference": "order-9"
+            },
+            "body": {
+                "first_name": "John",
+                "last_name": "Doe",
+                "email": "john@example.com",
+                "order_title": "Gold Plan",
+                "order_amount": "250",
+                "address": "1 Main St",
+                "currency": "USD",
+                "order_details": "note",
+                "customer_id": "8a2b4c6d8e0f1",
+                "external_reference": "order-9"
+            },
+            "signature": "aXcbRYW2ZyIEKjB8HkgkeeRnHqvIA6uN6NM/Mjwnb+w=",
+            "signature_v2": "XBU+GpufpbPoUyLofBlf/q8PjN55UgOiXzEQyOpNatg=",
+            "signed_text_v2": "request:integration.v2.init\naddress=1 Main St\ncurrency=USD\ncustomer_id=8a2b4c6d8e0f1\nemail=john@example.com\nfirst_name=John\nlast_name=Doe\norder_amount=250\norder_details=note\norder_title=Gold Plan"
+        },
+        {
+            "name": "init with a blank customer_id is not sent and not signed",
+            "spec": "INVOICE_CREATE",
+            "operation": "integration.v2.init",
+            "sdkInput": {
+                "firstName": "John",
+                "lastName": "Doe",
+                "email": "john@example.com",
+                "orderTitle": "Gold Plan",
+                "orderAmount": 250,
+                "currency": "USD",
+                "customerId": "   "
+            },
+            "body": {
+                "first_name": "John",
+                "last_name": "Doe",
+                "email": "john@example.com",
+                "order_title": "Gold Plan",
+                "order_amount": "250",
+                "currency": "USD"
+            },
+            "signature": "XkJ8S7ShwVucqRAFRlwSIdQMsKa8BusxtL2eaFeFhwg=",
+            "signature_v2": "YL5a/m1EkJ1si56i4pDcdADXEP1RCP9vvCteq5dgJxA=",
+            "signed_text_v2": "request:integration.v2.init\ncurrency=USD\nemail=john@example.com\nfirst_name=John\nlast_name=Doe\norder_amount=250\norder_title=Gold Plan"
+        },
+        {
+            "name": "init with two items and a currency",
+            "spec": "INVOICE_CREATE",
+            "operation": "integration.v2.init",
+            "sdkInput": {
+                "firstName": "John",
+                "lastName": "Doe",
+                "email": "john.doe@example.com",
+                "currency": "USD",
+                "items": [
+                    {
+                        "productId": "8c3f1e7a2b9d4",
+                        "quantity": 2
+                    },
+                    {
+                        "productId": " 5d2a9c7e1f3b8 ",
+                        "quantity": 1
+                    }
+                ]
+            },
+            "body": {
+                "first_name": "John",
+                "last_name": "Doe",
+                "email": "john.doe@example.com",
+                "currency": "USD",
+                "items": [
+                    {
+                        "product_id": "8c3f1e7a2b9d4",
+                        "quantity": 2
+                    },
+                    {
+                        "product_id": "5d2a9c7e1f3b8",
+                        "quantity": 1
+                    }
+                ]
+            },
+            "signature": "+tSAzMbrXIEIzxX3B32mjDPHat1VK13YGCOjR6aCXSY=",
+            "signature_v2": "xMXGA5AH7VToZnvmXj+hr1y8/wI+ySNQTiJpPZq3/9k=",
+            "signed_text_v2": "request:integration.v2.init\ncurrency=USD\nemail=john.doe@example.com\nfirst_name=John\nitems.0.product_id=8c3f1e7a2b9d4\nitems.0.quantity=2\nitems.1.product_id=5d2a9c7e1f3b8\nitems.1.quantity=1\nlast_name=Doe"
+        },
+        {
+            "name": "init with twelve items, a customer_id, no currency and every unsigned extra",
+            "spec": "INVOICE_CREATE",
+            "operation": "integration.v2.init",
+            "sdkInput": {
+                "customerId": "8a2b4c6d8e0f1",
+                "items": [
+                    {
+                        "productId": "prod0",
+                        "quantity": 1
+                    },
+                    {
+                        "productId": "prod1",
+                        "quantity": 2
+                    },
+                    {
+                        "productId": "prod2",
+                        "quantity": 3
+                    },
+                    {
+                        "productId": "prod3",
+                        "quantity": 4
+                    },
+                    {
+                        "productId": "prod4",
+                        "quantity": 5
+                    },
+                    {
+                        "productId": "prod5",
+                        "quantity": 6
+                    },
+                    {
+                        "productId": "prod6",
+                        "quantity": 7
+                    },
+                    {
+                        "productId": "prod7",
+                        "quantity": 8
+                    },
+                    {
+                        "productId": "prod8",
+                        "quantity": 9
+                    },
+                    {
+                        "productId": "prod9",
+                        "quantity": 10
+                    },
+                    {
+                        "productId": "prod10",
+                        "quantity": 11
+                    },
+                    {
+                        "productId": "prod11",
+                        "quantity": 12
+                    }
+                ],
+                "mode": "fields",
+                "tokenize": true,
+                "tokenizationConsentText": " I agree to keep my card. ",
+                "installmentsEnabled": true,
+                "installments": 6,
+                "externalReference": "order-12"
+            },
+            "body": {
+                "customer_id": "8a2b4c6d8e0f1",
+                "items": [
+                    {
+                        "product_id": "prod0",
+                        "quantity": 1
+                    },
+                    {
+                        "product_id": "prod1",
+                        "quantity": 2
+                    },
+                    {
+                        "product_id": "prod2",
+                        "quantity": 3
+                    },
+                    {
+                        "product_id": "prod3",
+                        "quantity": 4
+                    },
+                    {
+                        "product_id": "prod4",
+                        "quantity": 5
+                    },
+                    {
+                        "product_id": "prod5",
+                        "quantity": 6
+                    },
+                    {
+                        "product_id": "prod6",
+                        "quantity": 7
+                    },
+                    {
+                        "product_id": "prod7",
+                        "quantity": 8
+                    },
+                    {
+                        "product_id": "prod8",
+                        "quantity": 9
+                    },
+                    {
+                        "product_id": "prod9",
+                        "quantity": 10
+                    },
+                    {
+                        "product_id": "prod10",
+                        "quantity": 11
+                    },
+                    {
+                        "product_id": "prod11",
+                        "quantity": 12
+                    }
+                ],
+                "installments_enabled": "1",
+                "installments": "6",
+                "tokenize": "1",
+                "tokenization_consent_text": "I agree to keep my card.",
+                "mode": "fields",
+                "external_reference": "order-12"
+            },
+            "signature": "NkNEWNCdHVs+GsW8n2a9kEgykqrqRWV5IJjyinCAkAM=",
+            "signature_v2": "FhX/PkPsEmjhEpsDMTBf7zrGmZGZIgLaGReD9MMTdNU=",
+            "signed_text_v2": "request:integration.v2.init\ncustomer_id=8a2b4c6d8e0f1\nitems.0.product_id=prod0\nitems.0.quantity=1\nitems.1.product_id=prod1\nitems.1.quantity=2\nitems.10.product_id=prod10\nitems.10.quantity=11\nitems.11.product_id=prod11\nitems.11.quantity=12\nitems.2.product_id=prod2\nitems.2.quantity=3\nitems.3.product_id=prod3\nitems.3.quantity=4\nitems.4.product_id=prod4\nitems.4.quantity=5\nitems.5.product_id=prod5\nitems.5.quantity=6\nitems.6.product_id=prod6\nitems.6.quantity=7\nitems.7.product_id=prod7\nitems.7.quantity=8\nitems.8.product_id=prod8\nitems.8.quantity=9\nitems.9.product_id=prod9\nitems.9.quantity=10"
+        },
+        {
             "name": "payments.void",
             "spec": "PAYMENT_VOID",
             "operation": "integration.void",

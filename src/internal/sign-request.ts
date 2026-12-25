@@ -1,11 +1,24 @@
 import { coerceToString } from '../coerce';
 import { GetpayinValidationError } from '../errors';
 import { buildSignature, buildSignatureV2 } from '../signature';
-import type { BillingAddress } from '../types';
+import type { BillingAddress, PaymentItem } from '../types';
 import type { EndpointSpec } from './fieldOrders';
 import { asciiUpperCase, serverTrim } from './trim';
 
 type Append = (value: unknown, wireKey: string, signed: boolean, uppercase?: boolean) => void;
+
+/** One entry of `items` as it goes over the wire. */
+export interface WireItem {
+  product_id: string;
+  quantity: number;
+}
+
+/** A signed request body: text fields, and `items` as a list. */
+export type SignedBody = Record<string, string | WireItem[]>;
+
+const MAX_ITEMS = 50;
+const MAX_ITEM_QUANTITY = 10_000;
+const MAX_PRODUCT_ID_LENGTH = 64;
 
 /**
  * A value that can be signed: text, a number, a boolean, nothing, or a list or
@@ -68,15 +81,34 @@ export function buildSignedBody<P extends object>(
 
   const params = spec.countryStateBlock ? withNormalizedCountry(input) : input;
 
-  for (const field of spec.fields) {
-    append(params[field.sdk], field.wire, field.signed !== false, field.uppercase === true);
-  }
+  const address = params as Partial<BillingAddress>;
 
   if (spec.countryStateBlock) {
-    const address = params as Partial<BillingAddress>;
-
     assertCountryStateBlock(address);
-    appendCountryStateBlock(address, append);
+  }
+
+  const appendBlock = (): void => {
+    if (spec.countryStateBlock) {
+      appendCountryStateBlock(address, append);
+    }
+  };
+
+  for (const field of spec.fields) {
+    const value = params[field.sdk];
+
+    if (field.items === true) {
+      appendItems(value, field.wire, body, signedValues, signedFields);
+    } else if (!(field.skipBlank === true && isBlank(value))) {
+      append(value, field.wire, field.signed !== false, field.uppercase === true);
+    }
+
+    if (field.wire === spec.countryStateAfter) {
+      appendBlock();
+    }
+  }
+
+  if (spec.countryStateAfter === undefined) {
+    appendBlock();
   }
 
   return {
@@ -85,6 +117,79 @@ export function buildSignedBody<P extends object>(
     signature: buildSignature(signedValues, hashToken),
     signature_v2: buildSignatureV2('request', signedFields, hashToken, spec.operation),
   };
+}
+
+/** A value the server reads as not sent: nothing, or text that is empty once trimmed. */
+function isBlank(value: unknown): boolean {
+  return (
+    value === undefined || value === null || (typeof value === 'string' && serverTrim(value) === '')
+  );
+}
+
+/**
+ * Add the `items` list: checked against the server's rules (1 to 50 entries, each
+ * a saved product's id and a whole quantity from 1 to 10000), sent as a list of
+ * `{product_id, quantity}`, and signed one `product_id` and one `quantity` per
+ * entry in list order, which is how the server flattens it. A null or missing
+ * list is not sent. An empty list is refused here as it is by the server.
+ */
+function appendItems(
+  value: unknown,
+  wireKey: string,
+  body: SignedBody,
+  signedValues: string[],
+  signedFields: Record<string, string>,
+): void {
+  if (value === undefined || value === null) {
+    return;
+  }
+
+  const entries = assertItems(value);
+
+  body[wireKey] = entries;
+
+  entries.forEach((entry, position) => {
+    const quantity = String(entry.quantity);
+
+    signedValues.push(entry.product_id, quantity);
+    signedFields[`${wireKey}.${position}.product_id`] = entry.product_id;
+    signedFields[`${wireKey}.${position}.quantity`] = quantity;
+  });
+}
+
+function assertItems(value: unknown): WireItem[] {
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_ITEMS) {
+    throw new GetpayinValidationError(
+      `\`items\` must be a list of 1 to ${MAX_ITEMS} entries.`,
+      'items',
+    );
+  }
+
+  return value.map((entry: Partial<PaymentItem> | null, position) => {
+    const productId = typeof entry?.productId === 'string' ? serverTrim(entry.productId) : '';
+    const quantity = entry?.quantity;
+
+    if (productId === '' || Array.from(productId).length > MAX_PRODUCT_ID_LENGTH) {
+      throw new GetpayinValidationError(
+        `items[${position}].productId must be the id of a saved product, at most ${MAX_PRODUCT_ID_LENGTH} characters.`,
+        'items',
+      );
+    }
+
+    if (
+      typeof quantity !== 'number' ||
+      !Number.isInteger(quantity) ||
+      quantity < 1 ||
+      quantity > MAX_ITEM_QUANTITY
+    ) {
+      throw new GetpayinValidationError(
+        `items[${position}].quantity must be a whole number from 1 to ${MAX_ITEM_QUANTITY}.`,
+        'items',
+      );
+    }
+
+    return { product_id: productId, quantity };
+  });
 }
 
 /**
