@@ -312,6 +312,12 @@ export class ReturnLinks {
     return params;
   }
 
+  /**
+   * The name and value pairs of a link. For an object, a parameter the verifier
+   * reads must be a string or a number: a framework that parses a repeated or
+   * bracketed name into an array (the `qs` shape) would otherwise have it
+   * flattened by `String()` into a value no one sent, so it is refused.
+   */
   private pairs(link: ReturnLinkInput): Array<[string, string]> {
     if (link instanceof URL) {
       return [...link.searchParams.entries()];
@@ -333,9 +339,19 @@ export class ReturnLinks {
     const pairs: Array<[string, string]> = [];
 
     for (const [name, value] of Object.entries(link)) {
-      if (value !== undefined && value !== null) {
-        pairs.push([name, String(value)]);
+      if (value === undefined || value === null) {
+        continue;
       }
+
+      if (
+        (SINGLE_VALUE_PARAMETERS as readonly string[]).includes(name) &&
+        typeof value !== 'string' &&
+        typeof value !== 'number'
+      ) {
+        throw new GetpayinSignatureError(`Return link parameter "${name}" is not a single value.`);
+      }
+
+      pairs.push([name, String(value)]);
     }
 
     return pairs;

@@ -24,6 +24,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- `returnLinks.verify` and `returnLinks.isValid` refuse an object link whose `state`, or any other parameter the verifier reads, is not a string or a number. A parameter that a framework parsed into an array used to be joined into one string and could match `expectedState`.
 - `payments.settle`, `payments.void` and `payments.reverseAuthorization` are never retried. The API does not read an `Idempotency-Key` on them, so a replay after a lost answer could act twice. A key counts as retry-safe only on `invoices.create`, `vcc.charge`, `cards.charge`, `payments.refund`, `recurring.create`, `products.create` and `customers.create`, the calls that honor it. If the answer to a settle is lost, call `payments.checkStatus` before you capture again.
 - Under version 2, a webhook is refused when a field name is not lowercase letters, digits and underscores, or when `event`, `success`, `invoice_id`, `invoice_status` or `message` is missing. A return link is refused when `success`, `invoice_id` or `invoice_status` is missing. A field named `__proto__` is now kept and checked instead of being dropped.
 - Webhook verification now checks `signature_v2` whenever a delivery carries it. It signs each field by name together with the event name, so the event name is now authenticated and a changed `event` is refused. A payload with `signature_v2` that does not verify is never retried against the version 1 signature.

@@ -87,6 +87,31 @@ describe('ReturnLinks.verify against links the server built', () => {
     }
   });
 
+  it.each(['state', 'auth_code', 'card_token', 'success', 'invoice_id', 'message', 'signature_v2'])(
+    'refuses an array value for %s in an object link',
+    (name) => {
+      const testCase = linkFor('redirect, paid, with an auth code');
+      const params: Record<string, unknown> = Object.fromEntries(
+        new URL(testCase.url).searchParams,
+      );
+      params[name] = [params[name] ?? 'x'];
+
+      expect(() => links.verify(params as never, { context: 'redirect' })).toThrow(
+        GetpayinSignatureError,
+      );
+    },
+  );
+
+  it('does not let an array state flatten into the expected state', () => {
+    const testCase = linkFor('redirect, paid, with an auth code');
+    const params: Record<string, unknown> = Object.fromEntries(new URL(testCase.url).searchParams);
+    params.state = ['abc', 'def'];
+
+    expect(() =>
+      links.verify(params as never, { context: 'redirect', expectedState: 'abc,def' }),
+    ).toThrow(GetpayinSignatureError);
+  });
+
   it('ignores parameters the merchant put on its own return address', () => {
     const testCase = linkFor('redirect, paid, with an auth code');
 
