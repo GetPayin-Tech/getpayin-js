@@ -157,6 +157,25 @@ export class GetpayinIdempotencyKeyError extends GetpayinApiError {
 }
 
 /**
+ * Thrown when the SDK cannot tell whether a write took effect. It is the parent
+ * of {@link GetpayinChargeUnconfirmedError} and
+ * {@link GetpayinChargeAlreadySubmittedError}, and is thrown itself, with the
+ * real status, when `settle`, `void`, `reverseAuthorization` or `refund` gets a
+ * 2xx answer that is not a JSON object holding a `data` object. The request may
+ * have been applied.
+ *
+ * Check the invoice with `payments.checkStatus` or wait for its webhook before
+ * you send the request again. The SDK never retries any error in this family.
+ * Catch it to handle every unknown-outcome case in one place.
+ */
+export class GetpayinOutcomeUnknownError extends GetpayinApiError {
+  constructor(message: string, params: ConstructorParameters<typeof GetpayinApiError>[1]) {
+    super(message, params);
+    this.name = 'GetpayinOutcomeUnknownError';
+  }
+}
+
+/**
  * Thrown when a charge is answered with 422 "This charge was already submitted
  * with the same idempotency key." and no field errors. A first attempt under
  * this key was recorded, usually because an earlier attempt timed out or its
@@ -181,13 +200,13 @@ export class GetpayinChargeAlreadySubmittedError extends GetpayinOutcomeUnknownE
  * same card and amount is still unanswered, so the card may already have been
  * charged. It is not a decline. It is also thrown, with the real status, when
  * `cards.charge`, `cards.completeAuthentication` or `vcc.charge` gets a 2xx
- * answer whose body is not a JSON object.
+ * answer that is not a JSON object holding a `data` object.
  *
  * Treat the outcome as unknown. Check the payment against your own records or
  * wait for its webhook before you charge again. The SDK never retries this
  * answer.
  */
-export class GetpayinChargeUnconfirmedError extends GetpayinApiError {
+export class GetpayinChargeUnconfirmedError extends GetpayinOutcomeUnknownError {
   constructor(message: string, params: ConstructorParameters<typeof GetpayinApiError>[1]) {
     super(message, params);
     this.name = 'GetpayinChargeUnconfirmedError';

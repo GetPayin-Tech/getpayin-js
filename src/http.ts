@@ -7,6 +7,7 @@ import {
   GetpayinConnectionError,
   GetpayinIdempotencyKeyError,
   GetpayinNotFoundError,
+  GetpayinOutcomeUnknownError,
   GetpayinValidationError,
 } from './errors';
 import { VERSION } from './version';
@@ -25,15 +26,23 @@ import { VERSION } from './version';
  *   POSTs that are pure reads (check-status) so they can be retried.
  * - `envelope`: resolve with the whole success envelope instead of its `data`,
  *   for answers that carry more beside it (a list's `meta`).
- * - `acceptStatuses`: HTTP statuses, other than 2xx, whose body is an answer and
- *   not an error: it resolves with the whole body, unparsed into `data`. A charge
- *   that waits for the payer to authenticate answers 202 with `success: false`.
- * - `unreadableAnswer`: what a 2xx answer whose body is not a JSON object means.
- *   `'charge'` throws {@link GetpayinChargeUnconfirmedError}, for a call that may
- *   have charged a card; `'outcome'` throws {@link GetpayinApiError}, for a call
- *   that may have changed an invoice. Both say the outcome is unknown. Unset, the
- *   body is returned as it came.
+ * - `acceptStatuses`: HTTP statuses, other than a plain success, whose body can be
+ *   an answer and not an error, when `acceptBody` agrees: it resolves with the
+ *   whole body, unparsed into `data`. A charge that waits for the payer to
+ *   authenticate answers 202 with `success: false`.
+ * - `acceptBody`: tells an answer from an error among the `acceptStatuses` bodies.
+ *   Unset, any JSON object is an answer.
+ * - `unreadableAnswer`: what a 2xx answer that is not a JSON object holding a
+ *   `data` object means. `'charge'` throws {@link GetpayinChargeUnconfirmedError},
+ *   for a call that may have charged a card; `'outcome'` throws
+ *   {@link GetpayinOutcomeUnknownError}, for a call that may have changed an
+ *   invoice; `'read'` throws a plain {@link GetpayinApiError}, for a call that
+ *   changes nothing. Each carries the real status. Unset, a GET is `'read'` and
+ *   any other call returns the body as it came.
  */
+/** What a 2xx answer without a `data` object means for a call. */
+export type UnreadableKind = 'charge' | 'outcome' | 'read';
+
 export interface RequestOptions {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   path: string;
@@ -44,7 +53,8 @@ export interface RequestOptions {
   replaySafe?: boolean;
   envelope?: boolean;
   acceptStatuses?: readonly number[];
-  unreadableAnswer?: 'charge' | 'outcome';
+  acceptBody?: (body: Record<string, unknown>) => boolean;
+  unreadableAnswer?: UnreadableKind;
 }
 
 const RETRY_MAX_DELAY_MS = 8_000;
@@ -167,6 +177,10 @@ function isTransient(error: unknown, signal?: AbortSignal): boolean {
     return false;
   }
 
+  if (error instanceof GetpayinOutcomeUnknownError) {
+    return false;
+  }
+
   if (error instanceof GetpayinConnectionError) {
     return true;
   }
@@ -278,8 +292,22 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
 
   const parsed = safeJsonParse(rawText);
 
-  if (options.acceptStatuses?.includes(response.status) === true && isJsonObject(parsed)) {
+  if (
+    options.acceptStatuses?.includes(response.status) === true &&
+    isJsonObject(parsed) &&
+    (options.acceptBody?.(parsed as Record<string, unknown>) ?? true)
+  ) {
     return parsed as T;
+  }
+
+  const unreadable = options.unreadableAnswer ?? (options.method === 'GET' ? 'read' : undefined);
+
+  if (
+    unreadable !== undefined &&
+    response.ok &&
+    options.acceptStatuses?.includes(response.status) === true
+  ) {
+    throw toUnreadableAnswerError(unreadable, response.status, parsed ?? rawText);
   }
 
   if (!response.ok || isFailureEnvelope(parsed)) {
@@ -291,8 +319,8 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
     );
   }
 
-  if (options.unreadableAnswer !== undefined && !isJsonObject(parsed)) {
-    throw toUnreadableAnswerError(options.unreadableAnswer, response.status, parsed ?? rawText);
+  if (unreadable !== undefined && !hasData(parsed, unreadable, options.envelope === true)) {
+    throw toUnreadableAnswerError(unreadable, response.status, parsed ?? rawText);
   }
 
   if (options.envelope === true) {
@@ -360,24 +388,50 @@ function isJsonObject(parsed: unknown): boolean {
 }
 
 /**
- * The error for a 2xx answer that is not a JSON object. The server may have
- * acted on the request, so the message says the outcome is unknown. It carries
- * the real status, and a 2xx is never retried.
+ * Whether the body is a JSON object holding a `data` object. A list read
+ * (`envelope`) holds a list under `data` instead.
+ */
+function hasData(parsed: unknown, kind: UnreadableKind, envelope: boolean): boolean {
+  if (!isJsonObject(parsed)) {
+    return false;
+  }
+
+  const data = (parsed as Record<string, unknown>).data;
+
+  if (kind === 'read' && envelope && Array.isArray(data)) {
+    return true;
+  }
+
+  return isJsonObject(data);
+}
+
+/**
+ * The error for a 2xx answer that is not a JSON object holding a `data` object.
+ * A charge or an invoice action may have taken effect, so the message says the
+ * outcome is unknown. Every one carries the real status, and a 2xx is never
+ * retried.
  */
 function toUnreadableAnswerError(
-  kind: 'charge' | 'outcome',
+  kind: UnreadableKind,
   status: number,
   raw: unknown,
 ): GetpayinApiError {
   if (kind === 'charge') {
     return new GetpayinChargeUnconfirmedError(
-      `The API answered ${status} with a body that is not a JSON object, so the outcome of the charge is unknown and it may have gone through. Check your records or wait for the webhook before you charge again.`,
+      `The API answered ${status} with a body that is not a JSON object holding a data object, so the outcome of the charge is unknown and it may have gone through. Check your records or wait for the webhook before you charge again.`,
+      { status, raw },
+    );
+  }
+
+  if (kind === 'outcome') {
+    return new GetpayinOutcomeUnknownError(
+      `The API answered ${status} with a body that is not a JSON object holding a data object, so the outcome is unknown and the request may have been applied. Check the invoice with checkStatus or wait for the webhook before you send it again.`,
       { status, raw },
     );
   }
 
   return new GetpayinApiError(
-    `The API answered ${status} with a body that is not a JSON object, so the outcome is unknown and the request may have been applied. Check the invoice with checkStatus or wait for the webhook before you send it again.`,
+    `The API answered ${status} with a body that is not a JSON object holding a data object.`,
     { status, raw },
   );
 }

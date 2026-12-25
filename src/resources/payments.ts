@@ -1,4 +1,5 @@
 import type { ResolvedConfig } from '../config';
+import type { UnreadableKind } from '../http';
 import { execute } from '../http';
 import {
   PAYMENT_CHECK_STATUS,
@@ -35,9 +36,9 @@ export class Payments {
   /**
    * Void a paid invoice (`POST /api/integration/void`). Never retried: the API
    * does not read an `Idempotency-Key` here, so a replay could act twice. A 2xx
-   * answer whose body is not a JSON object throws {@link GetpayinApiError} that
-   * says the outcome is unknown: check the invoice with
-   * {@link Payments.checkStatus} before you send it again.
+   * answer that is not a JSON object holding a `data` object throws
+   * {@link GetpayinOutcomeUnknownError} with the real status: check the invoice
+   * with {@link Payments.checkStatus} before you send it again.
    */
   async void(params: InvoiceRef, overrides?: SignalOverride): Promise<PaymentResult> {
     return this.mapPayment(
@@ -50,10 +51,15 @@ export class Payments {
   /**
    * Refund a paid invoice, full or partial (`POST /api/integration/refund`).
    * Pass `idempotencyKey` to make retries safe: the API honors it here, and the
-   * same key with different terms is refused with 409.
+   * same key with different terms is refused with 409. A 2xx answer that is not a
+   * JSON object holding a `data` object throws
+   * {@link GetpayinOutcomeUnknownError} with the real status, and the SDK never
+   * retries it: check the invoice with {@link Payments.checkStatus}.
    */
   async refund(params: AmountParams, overrides?: RequestOverrides): Promise<RefundResult> {
-    const data = await this.send<RawRefund, AmountParams>(PAYMENT_REFUND, params, overrides);
+    const data = await this.send<RawRefund, AmountParams>(PAYMENT_REFUND, params, overrides, {
+      unreadableAnswer: 'outcome',
+    });
 
     return { ...this.mapPayment(data), refundAmount: data.refund_amount ?? null };
   }
@@ -62,9 +68,10 @@ export class Payments {
    * Capture an authorized invoice (`POST /api/integration/settle`). Never
    * retried: the API does not read an `Idempotency-Key` here, so a replay after
    * a lost answer could capture twice. If the answer is lost, call
-   * {@link Payments.checkStatus} before you capture again. A 2xx answer whose body
-   * is not a JSON object throws {@link GetpayinApiError} that says the outcome is
-   * unknown: check the invoice the same way.
+   * {@link Payments.checkStatus} before you capture again. A 2xx answer that is not
+   * a JSON object holding a `data` object throws
+   * {@link GetpayinOutcomeUnknownError} with the real status: check the invoice
+   * the same way.
    */
   async settle(params: AmountParams, overrides?: SignalOverride): Promise<PaymentResult> {
     return this.mapPayment(
@@ -77,9 +84,9 @@ export class Payments {
   /**
    * Reverse an authorization hold (`POST /api/integration/reverse-authorization`).
    * Never retried: the API does not read an `Idempotency-Key` here. A 2xx answer
-   * whose body is not a JSON object throws {@link GetpayinApiError} that says the
-   * outcome is unknown: check the invoice with {@link Payments.checkStatus}
-   * before you send it again.
+   * that is not a JSON object holding a `data` object throws
+   * {@link GetpayinOutcomeUnknownError} with the real status: check the invoice
+   * with {@link Payments.checkStatus} before you send it again.
    */
   async reverseAuthorization(
     params: InvoiceRef,
@@ -95,12 +102,14 @@ export class Payments {
   /**
    * Query the current gateway status of an invoice
    * (`POST /api/integration/check-status`). This is a pure read despite being a
-   * POST, so it is retried on transient failures.
+   * POST, so it is retried on transient failures. A 2xx answer that is not a JSON object
+   * holding a `data` object throws a {@link GetpayinApiError} with the real status.
    */
   async checkStatus(params: InvoiceRef, overrides?: RequestOverrides): Promise<PaymentResult> {
     return this.mapPayment(
       await this.send<RawPayment, InvoiceRef>(PAYMENT_CHECK_STATUS, params, overrides, {
         replaySafe: true,
+        unreadableAnswer: 'read',
       }),
     );
   }
@@ -109,7 +118,7 @@ export class Payments {
     spec: EndpointSpec<P>,
     params: P,
     overrides?: RequestOverrides,
-    transport?: { replaySafe?: boolean; unreadableAnswer?: 'outcome' },
+    transport?: { replaySafe?: boolean; unreadableAnswer?: UnreadableKind },
   ): Promise<T> {
     const body = buildSignedBody(spec, params, this.config.publicToken, this.config.hashToken);
 

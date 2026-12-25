@@ -177,6 +177,7 @@ export class Cards {
       signal: overrides?.signal,
       envelope: true,
       acceptStatuses: [202],
+      acceptBody: (body) => body.status === 'requires_authentication',
       unreadableAnswer: 'charge',
     });
 
@@ -184,14 +185,7 @@ export class Cards {
       return toAuthenticationRequired(answer as RawAuthenticationRequired);
     }
 
-    if (answer.success !== true || answer.data === undefined) {
-      throw new GetpayinApiError(
-        answer.message ?? 'The charge did not complete and did not ask for authentication.',
-        { status: 202, raw: answer },
-      );
-    }
-
-    return toChargeResult(answer.data);
+    return toChargeResult(answer.data as RawTokenCharge);
   }
 
   /**
