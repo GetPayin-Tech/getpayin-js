@@ -1,11 +1,43 @@
 import { coerceToString } from './coerce';
 import type { ResolvedConfig } from './config';
 import { GetpayinError, GetpayinSignatureError } from './errors';
-import { buildSignature, signaturesEqual } from './signature';
+import { buildSignature, buildSignatureV2, signaturesEqual } from './signature';
 import type { WebhookEvent, WebhookPayload } from './types';
 
 /** Always-signed webhook fields, in concatenation order (null renders as ''). */
 const ALWAYS_SIGNED = ['success', 'invoice_id', 'invoice_status', 'message'] as const;
+
+/**
+ * Fields a webhook carries that neither signature covers. The server removes
+ * these before it signs, so a version 2 check must leave them out too, and a
+ * receiver must not treat any of them as authenticated.
+ */
+const UNSIGNED = [
+  'signature',
+  'signature_v2',
+  'event_triggered_at',
+  'timezone',
+  'auth_code',
+  'refund_amount',
+  'refund_currency',
+] as const;
+
+/**
+ * Every `invoice_status` a webhook can carry on the version 1 path: the paid
+ * statuses, plus the authorization statuses a held payment reports.
+ */
+const KNOWN_INVOICE_STATUSES: ReadonlySet<string> = new Set([
+  'UNPAID',
+  'PARTIALLY_PAID',
+  'PARTIALLY_CAPTURED',
+  'PAID',
+  'VOIDED',
+  'REVERSED',
+  'REFUNDED',
+  'PARTIALLY_REFUNDED',
+  'AUTHORIZED',
+  'CAPTURED',
+]);
 
 /**
  * The fields a recurring mandate adds, in the order the server adds them.
@@ -59,8 +91,25 @@ const TOKENIZATION_SIGNED = [
  */
 export interface VerifyOptions {
   hashToken?: string;
+  /**
+   * Refuse a webhook that carries no `signature_v2` instead of falling back to
+   * the version 1 signature. Set this once your integration receives version 2
+   * on every delivery: version 1 cannot authenticate the event name, so a
+   * payload with `signature_v2` stripped would otherwise be checked by the
+   * weaker rules.
+   */
+  requireSignatureV2?: boolean;
 }
 
+/**
+ * Verifies the webhooks GetPayin delivers to your server.
+ *
+ * Every delivery carries two signatures. `signature_v2` signs each field by
+ * name together with the event name, under the `webhook` context, so the event
+ * name is authenticated. `signature` (version 1) does not
+ * cover the event name; it is checked only when `signature_v2` is
+ * absent, and then only against the exact shape the server sends.
+ */
 export class Webhooks {
   constructor(private readonly config: ResolvedConfig) {}
 
@@ -69,12 +118,36 @@ export class Webhooks {
    * JSON body or the raw string. Throws {@link GetpayinSignatureError} if the
    * signature is missing or does not match.
    *
+   * When the payload carries `signature_v2` it must verify, and a mismatch is
+   * never retried against version 1. Only a payload with no `signature_v2` is
+   * checked against `signature`; that result has `signatureVersion` 1, leaves
+   * `event` undefined (the name is not authenticated by version 1, see
+   * `unverifiedEvent`) and exposes only the four core fields. Pass
+   * `requireSignatureV2` to refuse such a payload altogether.
+   *
    * Note: GetPayin webhook signatures carry no timestamp, so this does not
    * protect against replay — pair it with your own idempotency on `invoice_id`.
    */
   verify(payload: WebhookPayload | string, options?: VerifyOptions): WebhookEvent {
     const parsed = this.parse(payload);
     const hashToken = options?.hashToken ?? this.config.hashToken;
+    const providedV2 = parsed.signature_v2;
+
+    if (providedV2 !== undefined && providedV2 !== null) {
+      if (typeof providedV2 !== 'string' || providedV2 === '') {
+        throw new GetpayinSignatureError('Webhook payload has an empty signature_v2.');
+      }
+
+      if (!signaturesEqual(this.computeSignatureV2(parsed, hashToken), providedV2)) {
+        throw new GetpayinSignatureError();
+      }
+
+      return this.toEvent(parsed);
+    }
+
+    if (options?.requireSignatureV2 === true) {
+      throw new GetpayinSignatureError('Webhook payload is missing signature_v2.');
+    }
 
     const provided = parsed.signature;
 
@@ -82,11 +155,13 @@ export class Webhooks {
       throw new GetpayinSignatureError('Webhook payload is missing a signature.');
     }
 
+    this.assertVersionOneShape(parsed);
+
     if (!signaturesEqual(this.computeSignature(parsed, hashToken), provided)) {
       throw new GetpayinSignatureError();
     }
 
-    return this.toEvent(parsed);
+    return this.toLegacyEvent(parsed);
   }
 
   /** Non-throwing variant of {@link verify}. */
@@ -109,14 +184,75 @@ export class Webhooks {
   }
 
   /**
-   * The signed values in wire order, rebuilt the way the server assembles them.
+   * The version 2 signature of a payload, rebuilt the way GetPayIn builds it:
+   * every field the payload carries except the unsigned ones, with the event
+   * name among them, under the `webhook` context.
    *
-   * `PaymentIntegrationWebhookJob` appends a whole block at a time — the mandate
-   * fields when the invoice belongs to one, the tokenization fields when the
-   * event is about a card — and PHP keeps a key at the position it was first
-   * written. A block is therefore gated on its own leading field rather than on
-   * the individual fields inside it: `external_reference` belongs to whichever
-   * block introduced it, and is never signed twice.
+   * GetPayIn signs a whole payload except a fixed list. A field that GetPayIn
+   * did not sign and that is not on that list makes the check fail, which is the
+   * safe direction: a payload with an added field does not verify. A value that is not a
+   * scalar cannot have been signed and fails the same way.
+   */
+  private computeSignatureV2(payload: WebhookPayload, hashToken: string): string {
+    const fields: Record<string, string> = {};
+
+    for (const key of Object.keys(payload)) {
+      if ((UNSIGNED as readonly string[]).includes(key)) {
+        continue;
+      }
+
+      const value = payload[key];
+
+      if (value !== null && value !== undefined && typeof value === 'object') {
+        throw new GetpayinSignatureError(`Webhook field "${key}" is not a scalar value.`);
+      }
+
+      fields[key] = coerceToString(value);
+    }
+
+    return buildSignatureV2('webhook', fields, hashToken);
+  }
+
+  /**
+   * Refuse a payload that does not have the shape the server sends before a
+   * version 1 signature is even compared.
+   *
+   * The four core fields must have their real shapes before version 1 is
+   * compared:
+   * `success` is one digit, `invoice_id` is digits, and `invoice_status` is one
+   * of a closed list.
+   */
+  private assertVersionOneShape(payload: WebhookPayload): void {
+    const success = payload.success as unknown;
+    const invoiceId = payload.invoice_id as unknown;
+    const status = payload.invoice_status as unknown;
+    const message = payload.message as unknown;
+
+    const successOk = success === 0 || success === 1 || success === '0' || success === '1';
+    const invoiceIdOk =
+      (typeof invoiceId === 'number' && Number.isSafeInteger(invoiceId) && invoiceId > 0) ||
+      (typeof invoiceId === 'string' && /^[1-9][0-9]{0,17}$/.test(invoiceId));
+    const statusOk = typeof status === 'string' && KNOWN_INVOICE_STATUSES.has(status);
+    const messageOk = message === undefined || message === null || typeof message === 'string';
+
+    if (!successOk || !invoiceIdOk || !statusOk || !messageOk) {
+      throw new GetpayinSignatureError('Webhook payload does not have the expected shape.');
+    }
+  }
+
+  /**
+   * The version 1 signed values in signing order.
+   *
+   * Values come in whole blocks: the mandate fields when the invoice belongs to
+   * one, the tokenization fields when the event is about a card. A field keeps
+   * the position where it first appears. A block is therefore gated on its own
+   * leading field rather than on the individual fields inside it:
+   * `external_reference` belongs to whichever block introduced it, and is never
+   * signed twice.
+   *
+   * When no block carried it, an invoice opened with an `external_reference`
+   * has it signed after everything else, so it follows `message` on a plain
+   * invoice event.
    */
   private signedValues(payload: WebhookPayload): string[] {
     const has = (key: string): boolean => Object.prototype.hasOwnProperty.call(payload, key);
@@ -134,6 +270,10 @@ export class Webhooks {
       }
     }
 
+    if (has('external_reference') && !keys.includes('external_reference')) {
+      keys.push('external_reference');
+    }
+
     return keys.map((key) => coerceToString(payload[key]));
   }
 
@@ -149,8 +289,15 @@ export class Webhooks {
     }
   }
 
+  /**
+   * The event for a payload whose version 2 signature verified. Every field of
+   * the payload that the signature covers is authenticated, the event name
+   * included. `eventTriggeredAt`, `timezone`, `authCode`, `refundAmount` and
+   * `refundCurrency` are delivered outside the signature and are not.
+   */
   private toEvent(payload: WebhookPayload): WebhookEvent {
     return {
+      signatureVersion: 2,
       event: payload.event,
       eventTriggeredAt: payload.event_triggered_at,
       timezone: payload.timezone,
@@ -159,6 +306,8 @@ export class Webhooks {
       invoiceStatus: payload.invoice_status,
       message: payload.message ?? null,
       authCode: payload.auth_code ?? null,
+      refundAmount: payload.refund_amount,
+      refundCurrency: payload.refund_currency,
       mandateId: payload.mandate_id,
       externalReference: payload.external_reference,
       subscriptionStatus: payload.subscription_status,
@@ -168,6 +317,24 @@ export class Webhooks {
       cardLast4: payload.card_last4,
       cardExpMonth: payload.card_exp_month,
       cardExpYear: payload.card_exp_year,
+      raw: payload,
+    };
+  }
+
+  /**
+   * The event for a payload that only a version 1 signature vouched for. Only
+   * the four core fields are trusted: the fields after them (a reference, a
+   * mandate or card detail) and the event name are not read as verified. They stay on `raw`, and the claimed event
+   * name is on `unverifiedEvent`.
+   */
+  private toLegacyEvent(payload: WebhookPayload): WebhookEvent {
+    return {
+      signatureVersion: 1,
+      unverifiedEvent: payload.event,
+      success: Number(payload.success) === 1,
+      invoiceId: Number(payload.invoice_id),
+      invoiceStatus: payload.invoice_status,
+      message: payload.message ?? null,
       raw: payload,
     };
   }

@@ -1,0 +1,181 @@
+{
+    "hashToken": "test_hash_token_abc123",
+    "webhooks": [
+        {
+            "name": "invoice.paid, message null",
+            "payload": {
+                "event": "invoice.paid",
+                "event_triggered_at": "2026-12-01T10:00:00+00:00",
+                "timezone": "UTC",
+                "success": 1,
+                "invoice_id": 4512,
+                "invoice_status": "PAID",
+                "message": null
+            },
+            "signature": "1UBZzWbfjgJ58JE1dfNcmoK4muEYba0Z4kctW3LnKBo=",
+            "signature_v2": "MHZq8J22y7MXvi/n2fWOrcPzU2Z1d+dUBdAWWfKrevI=",
+            "signed_text_v2": "webhook\nevent=invoice.paid\ninvoice_id=4512\ninvoice_status=PAID\nmessage=\nsuccess=1"
+        },
+        {
+            "name": "invoice.paid with an external_reference and an auth_code",
+            "payload": {
+                "event": "invoice.paid",
+                "event_triggered_at": "2026-12-01T10:00:00+00:00",
+                "timezone": "UTC",
+                "success": 1,
+                "invoice_id": 4512,
+                "invoice_status": "PAID",
+                "message": "Payment successful",
+                "external_reference": "1057",
+                "auth_code": "A1B2C3"
+            },
+            "signature": "+zL5OG5KLm8w8dS2aCjT5uBS7ULB7zirJSu/qVczwv8=",
+            "signature_v2": "pRmbC4R8vHHLDEbLvp8/3wopR5V7YsJ0zaroz0PU21w=",
+            "signed_text_v2": "webhook\nevent=invoice.paid\nexternal_reference=1057\ninvoice_id=4512\ninvoice_status=PAID\nmessage=Payment successful\nsuccess=1"
+        },
+        {
+            "name": "invoice.not_paid, message with a newline, a backslash and non-ASCII text",
+            "payload": {
+                "event": "invoice.not_paid",
+                "event_triggered_at": "2026-12-01T10:00:00+00:00",
+                "timezone": "UTC",
+                "success": 0,
+                "invoice_id": 4513,
+                "invoice_status": "UNPAID",
+                "message": "Declined\nby bank \\ Visa é✓"
+            },
+            "signature": "ZpqqeJrE0eu6eprp59Shj/Dt2NSECtZ8oSrmcR1Baoc=",
+            "signature_v2": "tOxLHhpW91DjIDTy1+C8Ohryt8ep96p8ZgW5hqRZtvw=",
+            "signed_text_v2": "webhook\nevent=invoice.not_paid\ninvoice_id=4513\ninvoice_status=UNPAID\nmessage=Declined\\nby bank \\\\ Visa é✓\nsuccess=0"
+        },
+        {
+            "name": "subscription.charged, mandate block",
+            "payload": {
+                "event": "subscription.charged",
+                "event_triggered_at": "2026-12-01T10:00:00+00:00",
+                "timezone": "UTC",
+                "success": 1,
+                "invoice_id": 555,
+                "invoice_status": "PAID",
+                "message": "ok",
+                "mandate_id": "M-1",
+                "external_reference": "sub_1",
+                "subscription_status": "active",
+                "auth_code": "A1"
+            },
+            "signature": "rk5BFKdp6JRLCX70/iPThwaybLuHV9t/AXaBRPA/J2E=",
+            "signature_v2": "Nmjxz8HtSnwyPqJcIfKtRbNmCA98Sq3zQoa8n7tiGoo=",
+            "signed_text_v2": "webhook\nevent=subscription.charged\nexternal_reference=sub_1\ninvoice_id=555\ninvoice_status=PAID\nmandate_id=M-1\nmessage=ok\nsubscription_status=active\nsuccess=1"
+        },
+        {
+            "name": "subscription.charged, mandate without a reference and the invoice reference fills its slot",
+            "payload": {
+                "event": "subscription.charged",
+                "event_triggered_at": "2026-12-01T10:00:00+00:00",
+                "timezone": "UTC",
+                "success": 1,
+                "invoice_id": 556,
+                "invoice_status": "PAID",
+                "message": "ok",
+                "mandate_id": "M-2",
+                "external_reference": "order-77",
+                "subscription_status": "active"
+            },
+            "signature": "Z2wonZpjzB48PEfN1dguznRCt74ir8r6WV8MGb/bGs8=",
+            "signature_v2": "TrwyWW38BvRgQ/smXngKLsAv1JVD7UEY2NWnLbN9RO8=",
+            "signed_text_v2": "webhook\nevent=subscription.charged\nexternal_reference=order-77\ninvoice_id=556\ninvoice_status=PAID\nmandate_id=M-2\nmessage=ok\nsubscription_status=active\nsuccess=1"
+        },
+        {
+            "name": "subscription.charged, mandate without any reference",
+            "payload": {
+                "event": "subscription.charged",
+                "event_triggered_at": "2026-12-01T10:00:00+00:00",
+                "timezone": "UTC",
+                "success": 1,
+                "invoice_id": 557,
+                "invoice_status": "PAID",
+                "message": "ok",
+                "mandate_id": "M-3",
+                "external_reference": "",
+                "subscription_status": "active"
+            },
+            "signature": "1cAdvFsbRBQdtfVwm9BmFjyTJpP0BMS/dRUHAKXLmTs=",
+            "signature_v2": "MMDNf/waXQ1MsGO3r7AR1qIyiENmpcaCPNRSoVaSLLc=",
+            "signed_text_v2": "webhook\nevent=subscription.charged\nexternal_reference=\ninvoice_id=557\ninvoice_status=PAID\nmandate_id=M-3\nmessage=ok\nsubscription_status=active\nsuccess=1"
+        },
+        {
+            "name": "card_token.created, tokenization block with the card",
+            "payload": {
+                "event": "card_token.created",
+                "event_triggered_at": "2026-12-01T10:00:00+00:00",
+                "timezone": "UTC",
+                "success": 1,
+                "invoice_id": 7781,
+                "invoice_status": "REVERSED",
+                "message": "Card stored for future payments.",
+                "tokenization_id": "TKZ-4f21",
+                "external_reference": "cust-42",
+                "card_token": "CRD-9a07",
+                "card_brand": "VISA",
+                "card_last4": "4242",
+                "card_exp_month": "12",
+                "card_exp_year": "2029"
+            },
+            "signature": "07XJec3X2wXLRX0S5ybJzaXv4oLCjEyY/WqomIAqi6o=",
+            "signature_v2": "H7JAmM65MSuLRQdSVsPYbn9Qplv2j+HNgXSb7j3Q2Z0=",
+            "signed_text_v2": "webhook\ncard_brand=VISA\ncard_exp_month=12\ncard_exp_year=2029\ncard_last4=4242\ncard_token=CRD-9a07\nevent=card_token.created\nexternal_reference=cust-42\ninvoice_id=7781\ninvoice_status=REVERSED\nmessage=Card stored for future payments.\nsuccess=1\ntokenization_id=TKZ-4f21"
+        },
+        {
+            "name": "card_token.failed, tokenization block without a card",
+            "payload": {
+                "event": "card_token.failed",
+                "event_triggered_at": "2026-12-01T10:00:00+00:00",
+                "timezone": "UTC",
+                "success": 0,
+                "invoice_id": 7782,
+                "invoice_status": "UNPAID",
+                "message": "The card could not be stored for future payments.",
+                "tokenization_id": "TKZ-4f22",
+                "external_reference": "cust-43"
+            },
+            "signature": "Fm/7wiUagH2Q82ld+dI63zSM8rkGQkQ0GXf4RAdTb/w=",
+            "signature_v2": "GZtzUNRe2ZTwCJN7/VFw7N9sKDNsVdkpQdo6sqQ9Bxc=",
+            "signed_text_v2": "webhook\nevent=card_token.failed\nexternal_reference=cust-43\ninvoice_id=7782\ninvoice_status=UNPAID\nmessage=The card could not be stored for future payments.\nsuccess=0\ntokenization_id=TKZ-4f22"
+        },
+        {
+            "name": "invoice.refunded, refund extras are not signed",
+            "payload": {
+                "event": "invoice.refunded",
+                "event_triggered_at": "2026-12-01T10:00:00+00:00",
+                "timezone": "UTC",
+                "success": 1,
+                "invoice_id": 4512,
+                "invoice_status": "PARTIALLY_REFUNDED",
+                "message": "Refund processed",
+                "external_reference": "1057",
+                "auth_code": "A1B2C3",
+                "refund_amount": "10.50",
+                "refund_currency": "EGP"
+            },
+            "signature": "4k466AVnSu4ESwBGZfS4F73va7LaejSh+/VXLw5wVAw=",
+            "signature_v2": "OCbzrI5UyNEwDb4H3qv1ReaQvoJc/JcODL+Z0wPTRxY=",
+            "signed_text_v2": "webhook\nevent=invoice.refunded\nexternal_reference=1057\ninvoice_id=4512\ninvoice_status=PARTIALLY_REFUNDED\nmessage=Refund processed\nsuccess=1"
+        },
+        {
+            "name": "invoice.authorized",
+            "payload": {
+                "event": "invoice.authorized",
+                "event_triggered_at": "2026-12-01T10:00:00+00:00",
+                "timezone": "UTC",
+                "success": 1,
+                "invoice_id": 4600,
+                "invoice_status": "UNPAID",
+                "message": "Authorized",
+                "auth_code": "Z9"
+            },
+            "signature": "HUoovsmY7ZsqOP4+yQgtYO+iZjf6PGxumhHslZu7QM8=",
+            "signature_v2": "Vr49pPlFVvbXmlY4VGB4NBEurjmd4eukQuW/uniuZYY=",
+            "signed_text_v2": "webhook\nevent=invoice.authorized\ninvoice_id=4600\ninvoice_status=UNPAID\nmessage=Authorized\nsuccess=1"
+        }
+    ]
+}

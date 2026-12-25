@@ -65,7 +65,7 @@ export interface CaBillingAddress extends BillingAddress {
  *
  * Set `tokenize: true` to keep the payer's card as well as charging it. The
  * payment is unchanged — one checkout, one authorization, the same invoice
- * webhooks — and the card is vaulted off that same authorization, so there is
+ * webhooks — and the card is saved from that same authorization, so there is
  * no second hold and no second visit. The payer ticks a "save my card" consent
  * on the checkout; it governs the card, not the sale, so leaving it unticked
  * still completes the payment and simply keeps no card. Charge the stored card
@@ -318,6 +318,8 @@ export interface WebhookPayload {
   invoice_status?: string;
   message?: string | null;
   auth_code?: string | null;
+  refund_amount?: string | number;
+  refund_currency?: string;
   mandate_id?: string;
   external_reference?: string;
   subscription_status?: string;
@@ -328,12 +330,27 @@ export interface WebhookPayload {
   card_exp_month?: string;
   card_exp_year?: string;
   signature?: string;
+  signature_v2?: string;
   [key: string]: unknown;
 }
 
-/** A verified webhook event with camelCase fields; `raw` holds the full body. */
+/**
+ * A verified webhook event with camelCase fields; `raw` holds the full body.
+ *
+ * `signatureVersion` says which signature vouched for it. At version 2 every
+ * field the signature covers is authenticated, `event` included. At version 1
+ * only `success`, `invoiceId`, `invoiceStatus` and `message` are: `event` is
+ * left undefined because version 1 does not cover the event name (the name the
+ * payload claims is in `unverifiedEvent`), and the fields after the four core
+ * ones stay on `raw` only.
+ *
+ * `eventTriggeredAt`, `timezone`, `authCode`, `refundAmount` and `refundCurrency`
+ * are delivered outside both signatures. Read them as information, not proof.
+ */
 export interface WebhookEvent {
-  event: WebhookEventName | string;
+  signatureVersion: 1 | 2;
+  event?: WebhookEventName | string;
+  unverifiedEvent?: string;
   eventTriggeredAt?: string;
   timezone?: string;
   success: boolean;
@@ -341,6 +358,8 @@ export interface WebhookEvent {
   invoiceStatus?: string;
   message?: string | null;
   authCode?: string | null;
+  refundAmount?: string | number;
+  refundCurrency?: string;
   mandateId?: string;
   externalReference?: string;
   subscriptionStatus?: string;
