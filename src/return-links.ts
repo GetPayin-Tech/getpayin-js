@@ -7,10 +7,12 @@ import type { SignatureContext } from './signature';
 /**
  * A return link in any of the forms you may be holding: the full address (a web
  * page's `https://…` or an app's `myapp://…` deep link), just its query string,
- * a parsed `URL` or `URLSearchParams`, or the query parameters as an object.
+ * a parsed `URL` or `URLSearchParams`, or the query parameters as an object
+ * such as Express's `req.query`. Values are typed `unknown` so a framework's
+ * parsed object fits; anything but a string or number is refused at runtime.
  */
 export type ReturnLinkInput =
-  string | URL | URLSearchParams | Readonly<Record<string, string | number | null | undefined>>;
+  string | URL | URLSearchParams | Readonly<Record<string, unknown>>;
 
 /**
  * Which link is being checked. Version 2 signatures name the link they were made
