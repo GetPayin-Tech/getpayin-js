@@ -156,3 +156,18 @@ describe('Idempotency-Key on products.create and customers.create', () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe('update calls carry no key and are not retried', () => {
+  it.each([
+    ['products.update', (c: GetpayinClient) => c.products.update('p1', { price: 200 })],
+    ['customers.update', (c: GetpayinClient) => c.customers.update('c1', { firstName: 'Jane' })],
+  ])('sends %s once after a 5xx and sends no Idempotency-Key', async (_name, call) => {
+    const { fetch, calls } = fakeFetch(() => ({ status: 503, json: { success: false } }));
+
+    await expect(call(client(fetch, 3))).rejects.toMatchObject({ status: 503 });
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.method).toBe('PATCH');
+    expect(key(calls[0]!)).toBeUndefined();
+  });
+});
