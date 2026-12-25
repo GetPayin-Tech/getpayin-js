@@ -12,9 +12,10 @@ never have to build them by hand.
 - Checkouts (`invoices.create`)
 - Payment operations (`payments.void` / `refund` / `settle` / `reverseAuthorization` / `checkStatus`)
 - Server-to-server card charges (`vcc.charge`)
-- Card tokenization (`cards.tokenize` / `charge` / `revoke`)
+- Hosted card tokenization and stored-card charges (`cards.createTokenization` / `charge` / `revoke`)
 - Recurring mandates (`recurring.create` / `status` / `cancel` / `pause` / `resume`)
 - Webhook signature verification (`webhooks.verify`)
+- Return link verification for the browser redirect and the app return link (`returnLinks.verify`)
 
 > **Server-side only.** Signing uses your secret `hashToken`. Never ship it to a
 > browser or mobile client.
@@ -101,6 +102,25 @@ Both credentials are issued in the GetPayin dashboard under
 **Settings → Payment Integrations**. `publicToken` is sent on every request;
 `hashToken` is the secret used only to sign — it never leaves your server.
 
+### Matching a payment to your order
+
+Pass your own id as `externalReference` (up to 255 characters). It comes back on
+every webhook and return link for the payment, **inside their signatures**, so you
+can find the order by it without keeping the invoice id. Several payments may
+carry one reference; it is not a deduplication key.
+
+Pass `returnState` (up to 128 letters, digits, `-` and `_`, and hard to guess) to
+get it back unchanged as `state` on the return link. It is **not signed**, so
+compare it with the value you stored: see [Return links](#return-links).
+
+```ts
+await getpayin.invoices.create({
+  /* customer + order fields */
+  externalReference: 'order-1057',
+  returnState: crypto.randomUUID(),
+});
+```
+
 ## Payment operations
 
 ```ts
@@ -121,21 +141,45 @@ const refund = await getpayin.payments.refund(
 
 ## Card tokenization
 
+Cards are saved on GetPayIn's hosted page, so the card number never reaches your
+server. Open a tokenization, send the payer to its address, and take the card
+token from the `card_token.created` webhook:
+
 ```ts
-const { token } = await getpayin.cards.tokenize({
+const tokenization = await getpayin.cards.createTokenization({
   firstName: 'Jane',
   lastName: 'Doe',
-  cardNumber: '4111111111111111',
-  cardExpiryMonth: '12',
-  cardExpiryYear: '2030',
-  cardCvv: '123',
-  country: 'EG',
-  address: '1 Main St',
-  city: 'Cairo',
+  email: 'jane@example.com',
+  externalReference: 'customer-42-card', // your id; makes a retry safe
+  redirectionUrl: 'https://shop.example.com/cards/return',
+  webhookUrl: 'https://shop.example.com/webhooks/getpayin',
 });
 
+// Send the payer here before tokenization.expiresAt:
+console.log(tokenization.tokenizationUrl, tokenization.status); // 'pending'
+```
+
+On the page the card is authorized for one unit of your currency (set `currency`
+to change it) to prove it is live, and the hold is released straight away: the
+payer is not charged. Then:
+
+- **The signed `card_token.created` webhook is the delivery to trust.** A run that
+  cannot store the card raises `card_token.failed` instead.
+- A repeated call with the same `externalReference` returns the run already
+  opened, or the card it produced (`status: 'completed'`, `cardToken` set),
+  rather than putting a second hold on the payer.
+- The call is refused with `403` when card saving is not enabled for your
+  account, and the SDK does not retry it on its own.
+
+> **Upgrading from 0.4:** `cards.tokenize`, which sent a card number from your
+> server, is removed. The endpoint it called no longer exists, so every call
+> failed. Use `cards.createTokenization` as above.
+
+Then charge the saved card, and revoke it when you are done with it:
+
+```ts
 await getpayin.cards.charge({
-  cardToken: token,
+  cardToken: 'CRD-9a07', // from the card_token.created webhook
   initiator: 'merchant',
   firstName: 'Jane',
   lastName: 'Doe',
@@ -147,7 +191,7 @@ await getpayin.cards.charge({
   city: 'Cairo',
 });
 
-await getpayin.cards.revoke({ cardToken: token });
+await getpayin.cards.revoke({ cardToken: 'CRD-9a07' });
 ```
 
 For `US` and `CA` billing addresses, also pass the state fields the API
@@ -156,6 +200,16 @@ The issuer checks both against the card, so the SDK throws
 `GetpayinValidationError` — naming the missing field — rather than send a
 charge it cannot verify. `country` is matched without regard to case and is
 upper-cased before signing, so `us` and `US` are the same country.
+
+### Card data and PCI
+
+The hosted checkout (`invoices.create`) and hosted tokenization keep card data
+off your servers. Hosted card fields put your page in charge of the form, which
+moves you from **PCI SAQ A to SAQ A-EP** (see below). `vcc.charge` is different:
+it takes the card number, expiry and security code in the call itself, so card
+data passes through your server and your PCI obligations are those of a merchant
+that handles it. Confirm with your acquirer before you use it, and never log the
+request.
 
 ### Keeping the card on a payment the payer is already making
 
@@ -187,7 +241,7 @@ no card. You hear either way — `card_token.created` carries the token, and a r
 that ends without one raises `card_token.failed`. Correlate both to the order by
 `invoice_id`.
 
-Requires card tokenization to be enabled for your account, and the account to be
+Requires card saving to be enabled for your account, and the account to be
 on Cybersource Unified Checkout. The call is refused with `403` otherwise, and
 with `422` if combined with hosted card fields; no invoice is created when it is
 refused.
@@ -316,18 +370,21 @@ await getpayin.recurring.cancel(mandate.mandateId);
 ## Idempotency
 
 Retrying a write after a network error or timeout risks performing it twice. To
-make that safe, pass an `idempotencyKey` in the per-call overrides — the SDK
-sends it as the `Idempotency-Key` header and the server returns the original
-result instead of charging, refunding, or creating a second time. Keys are
-scoped per integration and capped at 64 characters.
+make that safe, pass an `idempotencyKey` in the per-call overrides: the SDK sends
+it as the `Idempotency-Key` header. Keys are scoped per integration and capped at
+64 characters; the SDK refuses a longer one with `GetpayinValidationError` before
+anything is sent. A blank key counts as no key.
 
-| Endpoint           | A replay with the same key returns     |
-| ------------------ | -------------------------------------- |
-| `invoices.create`  | the original invoice and `checkoutUrl` |
-| `vcc.charge`       | the original charge                    |
-| `cards.charge`     | the original charge                    |
-| `payments.refund`  | the original refund                    |
-| `recurring.create` | the original mandate                   |
+What a reused key does depends on the call:
+
+| Call                                                       | Same key, same request               | Same key, different request                                                                                                                        |
+| ---------------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invoices.create`, `vcc.charge`, `cards.charge` (payments) | the first payment, not charged again | **depends on the integration:** a newer integration refuses it with `422` under `idempotency_key`; an older one gets the first payment back anyway |
+| `payments.refund`, `recurring.create`                      | the first result                     | refused with `409`                                                                                                                                 |
+
+Because an older integration quietly returns the first payment for a reused key,
+**send a new key for every new payment** whichever kind of integration you have.
+Only these calls honor the header.
 
 ```ts
 await getpayin.vcc.charge({/* card + order fields */}, { idempotencyKey: 'vcc-order-1234' });
@@ -335,15 +392,33 @@ await getpayin.cards.charge({/* token + order fields */}, { idempotencyKey: 'tok
 await getpayin.invoices.create({/* customer + order fields */}, { idempotencyKey: 'order-1234' });
 ```
 
-Reusing a key with a _different_ request — for example `recurring.create` with
-changed terms, or `payments.refund` for a different amount — is rejected as a
-conflict: a `GetpayinApiError` with `isIdempotencyConflict` set (HTTP 409). Only
-the endpoints above honor the header.
+The refusals are typed, and every one is still a `GetpayinApiError`:
+
+```ts
+import { GetpayinConflictError, GetpayinIdempotencyKeyError } from '@getpayin/getpayin';
+
+try {
+  await getpayin.invoices.create(order, { idempotencyKey });
+} catch (error) {
+  if (error instanceof GetpayinIdempotencyKeyError) {
+    // the key was used for a different request (422): use a new key.
+    // error.message is the server's sentence.
+  }
+}
+```
 
 ## Verifying webhooks
 
-Pass the **parsed JSON body** (or the raw string) to `verify`. It recomputes the
-signature with your `hashToken` and compares in constant time.
+Pass the **raw request body** (or the parsed JSON) to `verify`. Every delivery
+carries two signatures, and `verify` checks the stronger one:
+
+- `signature_v2` signs every field by name, **together with the event name**, and
+  names the kind of message it is for. It is checked whenever it is present, and a
+  mismatch is never retried against the older signature.
+- `signature` (version 1) does not cover the event name. Version 2 binds each
+  value to its field and to the event, so the SDK trusts more fields under it.
+  Version 1 is checked only when `signature_v2` is absent, and only against the
+  exact shape the server sends.
 
 ```ts
 import express from 'express';
@@ -354,8 +429,8 @@ const app = express();
 
 app.post('/webhooks/getpayin', express.json(), (req, res) => {
   try {
-    const event = getpayin.webhooks.verify(req.body);
-    // event.event, event.invoiceId, event.success, event.raw, ...
+    const event = getpayin.webhooks.verify(req.body, { requireSignatureV2: true });
+    // event.event, event.invoiceId, event.success, event.externalReference, ...
     res.sendStatus(200);
   } catch (error) {
     if (error instanceof GetpayinSignatureError) {
@@ -366,19 +441,65 @@ app.post('/webhooks/getpayin', express.json(), (req, res) => {
 });
 ```
 
+Set `requireSignatureV2: true` once your deliveries carry it. Without it, a
+payload without `signature_v2` is judged by version 1, which cannot
+authenticate the event name.
+
+What you can trust on the result:
+
+- `event.signatureVersion` is `2` or `1`. At **version 2**, every field the
+  signature covers is verified, `event` included.
+- At **version 1**, only `success`, `invoiceId`, `invoiceStatus` and `message` are
+  verified. `event` is left `undefined`; the name the payload claims is on
+  `unverifiedEvent`. Everything else stays on `raw` and is not authenticated.
+- `eventTriggeredAt`, `timezone`, `authCode`, `refundAmount` and `refundCurrency`
+  are delivered **outside both signatures**. Use them as information, not proof.
+  For a refund, confirm the amount with `payments.checkStatus` if it matters.
+
 > GetPayin webhook signatures carry no timestamp, so verification does not protect
 > against replay. Pair it with your own idempotency keyed on `invoice_id`.
+
+## Return links
+
+After paying, the payer is sent back to your `redirectionUrl` (or, for a mobile
+app integration, to your app's return link) with the outcome on the address.
+`returnLinks.verify` checks it the same way, and takes the link itself, its query
+string, a `URL`, or the parameters as an object:
+
+```ts
+const link = getpayin.returnLinks.verify(request.url, {
+  context: 'redirect', // 'app_return' for a mobile app's return link
+  expectedState: sessionStore.returnState, // the returnState you sent
+});
+
+link.success; // boolean
+link.invoiceId;
+link.externalReference; // signed, when you sent one
+```
+
+`success`, `invoice_id`, `invoice_status`, `message` and `external_reference` are
+signed. `state`, `auth_code` and `card_token` are added after the signatures and
+are **not**: `expectedState` makes the check on `state` for you, and a card token
+on a return link is for display only (take the card from the webhook). As with
+webhooks, a link that carries `signature_v2` must verify under it, and
+`requireSignatureV2` refuses a link that has lost it. A payer controls their own
+browser, so treat the webhook as the record of the payment and the return link as
+what to show them.
 
 ## Error handling
 
 Every failure is a subclass of `GetpayinError`:
 
-| Error                     | When                                                                                                                                                                                                                                    |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GetpayinConfigError`     | Invalid client configuration (missing tokens, no `fetch`).                                                                                                                                                                              |
-| `GetpayinApiError`        | The API returned an error. Carries `status`, `errors`, `raw`, `retryAfterMs`, `isIdempotencyConflict` (409), `isRateLimited` (429), and `isForbidden` (403 — e.g. card tokenization or recurring payments not enabled for the account). |
-| `GetpayinSignatureError`  | A webhook signature did not verify.                                                                                                                                                                                                     |
-| `GetpayinConnectionError` | Network failure or timeout (no HTTP response).                                                                                                                                                                                          |
+| Error                         | When                                                                                                                                                                                                                                                                                                                                                      |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GetpayinConfigError`         | Invalid client configuration (missing tokens, no `fetch`).                                                                                                                                                                                                                                                                                                |
+| `GetpayinApiError`            | The API returned an error. Carries `status`, `errors`, `raw`, `retryAfterMs`, `isNotFound` (404), `isIdempotencyConflict` (409), `isIdempotencyKeyRejected` (422 under `idempotency_key`), `isRateLimited` (429), and `isForbidden` (403, e.g. card saving or recurring payments not enabled for the account). `message` is the server's own explanation. |
+| `GetpayinNotFoundError`       | A `GetpayinApiError` for 404.                                                                                                                                                                                                                                                                                                                             |
+| `GetpayinConflictError`       | A `GetpayinApiError` for 409: a refund or recurring request reused with different terms, or a delete of something still in use.                                                                                                                                                                                                                           |
+| `GetpayinIdempotencyKeyError` | A `GetpayinApiError` for 422 under `idempotency_key`: the key was used for a different request. Send a new key.                                                                                                                                                                                                                                           |
+| `GetpayinValidationError`     | Thrown before sending when the parameters cannot make a valid call (a US or CA address without its state, an idempotency key over 64 characters). Carries `field`.                                                                                                                                                                                        |
+| `GetpayinSignatureError`      | A webhook signature did not verify.                                                                                                                                                                                                                                                                                                                       |
+| `GetpayinConnectionError`     | Network failure or timeout (no HTTP response).                                                                                                                                                                                                                                                                                                            |
 
 ```ts
 import { GetpayinApiError } from '@getpayin/getpayin';
@@ -387,7 +508,7 @@ try {
   await getpayin.payments.refund({ invoiceId, amount: '10.00' });
 } catch (error) {
   if (error instanceof GetpayinApiError && error.isIdempotencyConflict) {
-    // a refund with this idempotency key already exists
+    // 409: this refund key was already used with a different amount
   }
 }
 ```
@@ -402,11 +523,16 @@ when present.
 
 **A request is only ever replayed when replaying it cannot double-charge:**
 
-| Replayed                                 | Not replayed                                        |
-| ---------------------------------------- | --------------------------------------------------- |
-| All `GET`s (`recurring.status`)          | `vcc.charge`, `cards.charge`, `cards.tokenize`      |
-| Any call you pass an `idempotencyKey` to | `invoices.create`, `recurring.create` without a key |
-| `payments.checkStatus` (a pure read)     | `recurring.cancel` / `pause` / `resume`             |
+| Replayed                                 | Not replayed                                                  |
+| ---------------------------------------- | ------------------------------------------------------------- |
+| All `GET`s (`recurring.status`)          | `vcc.charge`, `cards.charge`, `invoices.create` without a key |
+| Any call you pass an `idempotencyKey` to | `recurring.create` without a key                              |
+| `payments.checkStatus` (a pure read)     | `cards.createTokenization` (it takes no key)                  |
+|                                          | `recurring.cancel` / `pause` / `resume`                       |
+
+A key makes a retry safe because the server then returns the first result for the
+same request. For a payment, the retry sends the same request, so it is never a
+different request under the same key.
 
 So to make a refund safely retryable, pass an idempotency key — otherwise a
 failed refund surfaces immediately and is yours to handle:

@@ -7,6 +7,31 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Breaking
+
+- `cards.tokenize` is removed, with `TokenizeCardParams` and `TokenizeCardResult`. It posted a card number to `tokens/card`, an endpoint that no longer exists, so every call failed. Use `cards.createTokenization`, which opens a hosted tokenization: the payer enters the card on the hosted page, so no card data reaches your server.
+- `WebhookEvent.event` is `undefined` when only the version 1 signature vouched for the payload, because version 1 does not cover the event name. The name the payload claims is on `unverifiedEvent`. At version 1 only `success`, `invoiceId`, `invoiceStatus` and `message` are exposed as verified; the rest stay on `raw`. Read `signatureVersion` to tell the two apart, and pass `requireSignatureV2: true` to refuse version 1 altogether.
+
+### Fixed
+
+- Webhook verification now checks `signature_v2` whenever a delivery carries it. It signs each field by name together with the event name, so the event name is now authenticated and a changed `event` is refused. A payload with `signature_v2` that does not verify is never retried against the version 1 signature.
+- The version 1 webhook check now holds `success`, `invoice_id`, `invoice_status` and `message` to the shapes the server really sends.
+- A webhook for an invoice created with an `externalReference` signs `external_reference` after `message` on version 1 even when it carries no subscription or card block. Verification of such a webhook used to fail.
+- Text values are trimmed before they are signed and sent, the way the server trims them (white space and invisible characters such as a no-break space, zero-width space, byte order mark and the left-to-right and right-to-left marks), except `returnState`. A value with such a character at either end used to fail verification.
+- A blank idempotency key is no longer treated as a key: it is not sent and does not make a request retryable.
+- The `RequestOverrides` and README text on idempotency now describes what the server does: a payment with a reused key returns the first payment or is refused with 422 depending on the integration, a refund or recurring request is refused with 409.
+
+### Added
+
+- `signature_v2` on every signed request, next to the version 1 `signature`, bound to the endpoint it is for. An integration that requires version 2 now works with the SDK.
+- `returnLinks.verify` and `returnLinks.isValid` for the browser redirect and the mobile app return link: both signatures, `external_reference` verified, `state`, `auth_code` and `card_token` returned as unsigned, and an optional `expectedState` check.
+- `cards.createTokenization` for hosted tokenization, with `CreateTokenizationParams` and `CreateTokenizationResult`. The currency is sent upper-cased.
+- `externalReference` and `returnState` on `invoices.create`. Neither is part of the signature.
+- `refundAmount`, `refundCurrency` and `signatureVersion` on `WebhookEvent`, and `signature_v2`, `refund_amount` and `refund_currency` on `WebhookPayload`. The refund fields and `authCode` are delivered outside the signatures; read them as information.
+- `requireSignatureV2` on `webhooks.verify` and `returnLinks.verify`.
+- `GetpayinNotFoundError` (404), `GetpayinConflictError` (409) and `GetpayinIdempotencyKeyError` (422 under `idempotency_key`), all still `GetpayinApiError`, with the server's message. `isNotFound` and `isIdempotencyKeyRejected` on `GetpayinApiError`.
+- An idempotency key longer than 64 characters is refused with `GetpayinValidationError` before anything is sent.
+
 ## [0.5.0] - 2026-11-18
 
 ### Fixed
