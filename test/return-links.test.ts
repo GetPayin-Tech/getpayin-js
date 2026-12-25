@@ -204,6 +204,14 @@ describe('ReturnLinks.verify expectedState', () => {
     expect(links.isValid(forged, { context: 'redirect', expectedState: 'Zz09' })).toBe(false);
   });
 
+  it.each([undefined, '', null as never])(
+    'refuses a link when the expectedState key is present but holds %j',
+    (expectedState) => {
+      expect(links.isValid(paid.url, { context: 'redirect', expectedState })).toBe(false);
+      expect(links.isValid(paid.url, { context: 'redirect' })).toBe(true);
+    },
+  );
+
   it('does not read state when none is expected', () => {
     expect(links.verify(paid.url, { context: 'redirect' }).state).toBe('Zz09');
   });

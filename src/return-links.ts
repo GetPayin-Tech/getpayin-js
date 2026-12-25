@@ -26,7 +26,8 @@ export type ReturnLinkContext = Extract<SignatureContext, 'redirect' | 'app_retu
  *   `app_return` for a mobile app's return link.
  * - `hashToken`: overrides the client's hashToken.
  * - `expectedState`: the `returnState` you sent when you created the payment.
- *   When given, the link's `state` must equal it.
+ *   When the key is present, the link's `state` must equal it, and an undefined
+ *   or empty value is refused. Leave the key out to skip the check.
  * - `requireSignatureV2`: a link that carries no `signature_v2` is refused unless
  *   this is `false`, which falls back to the version 1 signature. Version 1
  *   cannot vouch for `message` or `externalReference`, and a payer could strip
@@ -127,7 +128,7 @@ export class ReturnLinks {
         throw new GetpayinSignatureError('Return link signature verification failed.');
       }
 
-      this.assertExpectedState(params, options.expectedState);
+      this.assertExpectedState(params, options);
 
       return this.toLink(params, 2);
     }
@@ -157,7 +158,7 @@ export class ReturnLinks {
       throw new GetpayinSignatureError('Return link signature verification failed.');
     }
 
-    this.assertExpectedState(params, options.expectedState);
+    this.assertExpectedState(params, options);
 
     return this.toLink(params, 1);
   }
@@ -230,11 +231,23 @@ export class ReturnLinks {
 
   /**
    * Compare the link's `state` with the one you sent, in constant time. A link
-   * with no `state` fails when one was expected.
+   * with no `state` fails when one was expected. An `expectedState` key whose
+   * value is undefined or empty is refused rather than skipped: it usually
+   * means the state you stored was lost, and skipping the check would accept a
+   * forged `state`. Leave the key out to skip the check.
    */
-  private assertExpectedState(params: Record<string, string>, expected: string | undefined): void {
-    if (expected === undefined) {
+  private assertExpectedState(
+    params: Record<string, string>,
+    options: VerifyReturnLinkOptions,
+  ): void {
+    if (!('expectedState' in options)) {
       return;
+    }
+
+    const expected = options.expectedState;
+
+    if (typeof expected !== 'string' || expected === '') {
+      throw new GetpayinSignatureError('Return link expectedState is empty.');
     }
 
     const actual = params.state;

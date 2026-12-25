@@ -693,6 +693,13 @@ As with webhooks, a link that carries `signature_v2`
 must verify under it. Unlike `webhooks.verify`, a return link that carries none is
 refused by default, because version 2 is the stronger check; pass `requireSignatureV2: false` to accept a version 1 link.
 
+If you do not want the `state` check, leave `expectedState` out. A key that is
+present with an `undefined` or empty value is refused, because it usually means
+the state you stored was lost and skipping the check would accept any `state`.
+
+A payer controls their own browser, so treat the webhook as the record of the
+payment and the return link as what to show them.
+
 ## Error handling
 
 Every failure is a subclass of `GetpayinError`:
