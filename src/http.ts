@@ -1,5 +1,12 @@
 import type { FetchResponse, ResolvedConfig } from './config';
-import { GetpayinApiError, GetpayinConnectionError } from './errors';
+import {
+  GetpayinApiError,
+  GetpayinConflictError,
+  GetpayinConnectionError,
+  GetpayinIdempotencyKeyError,
+  GetpayinNotFoundError,
+  GetpayinValidationError,
+} from './errors';
 import { VERSION } from './version';
 
 /**
@@ -25,6 +32,9 @@ export interface RequestOptions {
 
 const RETRY_MAX_DELAY_MS = 8_000;
 
+/** The longest `Idempotency-Key` the API accepts, counted in characters. */
+export const MAX_IDEMPOTENCY_KEY_LENGTH = 64;
+
 const RUNTIME_SUFFIX =
   typeof process !== 'undefined' && process.versions?.node ? ` node/${process.versions.node}` : '';
 
@@ -43,6 +53,8 @@ export const USER_AGENT = `getpayin-js/${VERSION}${RUNTIME_SUFFIX}`;
  * `replaySafe`. A bare `vcc.charge` or `cards.charge` is NEVER retried.
  */
 export async function execute<T>(config: ResolvedConfig, options: RequestOptions): Promise<T> {
+  assertIdempotencyKey(options.idempotencyKey);
+
   // An already-aborted signal never fires an `abort` event, so the listener
   // below would never run and the request would be sent anyway — for a payments
   // API that means charging after the caller has cancelled. Check up front.
@@ -75,7 +87,29 @@ export async function execute<T>(config: ResolvedConfig, options: RequestOptions
  * only safe when the server can dedupe them via an idempotency key.
  */
 function isReplaySafe(options: RequestOptions): boolean {
-  return options.replaySafe ?? (options.method === 'GET' || options.idempotencyKey !== undefined);
+  return options.replaySafe ?? (options.method === 'GET' || hasIdempotencyKey(options));
+}
+
+/**
+ * Whether the request carries a usable `Idempotency-Key`. The server treats a
+ * blank one as no key, so a blank key neither makes a retry safe nor is sent.
+ */
+function hasIdempotencyKey(options: RequestOptions): boolean {
+  return options.idempotencyKey !== undefined && options.idempotencyKey.trim() !== '';
+}
+
+/**
+ * Refuse an `Idempotency-Key` the server would refuse, before anything is sent.
+ * The limit is 64 characters, counted as the server counts them (a character
+ * outside ASCII is one, not several bytes).
+ */
+function assertIdempotencyKey(key: string | undefined): void {
+  if (key !== undefined && Array.from(key).length > MAX_IDEMPOTENCY_KEY_LENGTH) {
+    throw new GetpayinValidationError(
+      `The idempotency key must not exceed ${MAX_IDEMPOTENCY_KEY_LENGTH} characters.`,
+      'idempotencyKey',
+    );
+  }
 }
 
 /** Whether the failure is worth another attempt. */
@@ -153,7 +187,7 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
     body = JSON.stringify(options.body ?? {});
   }
 
-  if (options.idempotencyKey) {
+  if (hasIdempotencyKey(options) && options.idempotencyKey !== undefined) {
     headers['Idempotency-Key'] = options.idempotencyKey;
   }
 
@@ -282,7 +316,41 @@ function toApiError(
       ? (envelope.errors as Record<string, unknown>)
       : undefined;
 
-  return new GetpayinApiError(message, { status, errors, raw: parsed ?? rawText, retryAfterMs });
+  const params = { status, errors, raw: parsed ?? rawText, retryAfterMs };
+
+  if (status === 404) {
+    return new GetpayinNotFoundError(message, params);
+  }
+
+  if (status === 409) {
+    return new GetpayinConflictError(message, params);
+  }
+
+  const keyReason = status === 422 ? firstErrorOf(errors, 'idempotency_key') : undefined;
+
+  if (keyReason !== undefined) {
+    return new GetpayinIdempotencyKeyError(keyReason, params);
+  }
+
+  return new GetpayinApiError(message, params);
+}
+
+/** The first message the server gave for one field, or undefined when it gave none. */
+function firstErrorOf(
+  errors: Record<string, unknown> | undefined,
+  field: string,
+): string | undefined {
+  const value = errors?.[field];
+
+  if (typeof value === 'string' && value.trim() !== '') {
+    return value;
+  }
+
+  if (Array.isArray(value)) {
+    return firstString(...value);
+  }
+
+  return undefined;
 }
 
 function firstString(...values: unknown[]): string | undefined {

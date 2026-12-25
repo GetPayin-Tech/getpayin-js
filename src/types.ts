@@ -12,9 +12,23 @@ export type CadenceInterval = 'day' | 'week' | 'month' | 'year';
 export type StoredCredentialInitiator = 'merchant' | 'customer';
 
 /**
- * Per-call overrides accepted by mutating resource methods. `idempotencyKey` is
- * sent as the `Idempotency-Key` header (honored on refund and recurring create);
- * `signal` is an abort signal combined with the client timeout.
+ * Per-call overrides accepted by mutating resource methods. `signal` is an abort
+ * signal combined with the client timeout.
+ *
+ * `idempotencyKey` is sent as the `Idempotency-Key` header, at most 64 characters
+ * (the SDK refuses a longer one before sending). What the server does with a
+ * reused key depends on the call:
+ *
+ * - `invoices.create`, `cards.charge` and `vcc.charge`: the same key with the same
+ *   request returns the first payment. With a different request, a newer
+ *   integration refuses it with 422 under `idempotency_key`
+ *   (`GetpayinIdempotencyKeyError`); an older integration gets the first payment
+ *   back whatever the request. Send a new key for every new payment, whichever
+ *   kind of integration you have.
+ * - `payments.refund` and `recurring.create`: a key or reference reused with
+ *   different terms is refused with 409 (`GetpayinConflictError`).
+ * - A key makes a request safe for the SDK to retry on a timeout or a 5xx. Calls
+ *   with no key are never retried, because a charge must not be repeated.
  */
 export interface RequestOverrides {
   idempotencyKey?: string;

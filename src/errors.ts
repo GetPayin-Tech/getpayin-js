@@ -30,9 +30,13 @@ export class GetpayinConfigError extends GetpayinError {
  * server-provided field `errors` (keyed by field), and the `raw` response body
  * (parsed, or the raw text if it was not valid JSON) for inspection.
  *
- * Use `isIdempotencyConflict` (409) and `isForbidden` (403 — e.g. a product
- * such as card tokenization or recurring payments is not enabled for the
- * account) to branch on the common cases without matching on status codes.
+ * Use `isIdempotencyConflict` (409), `isNotFound` (404), `isIdempotencyKeyRejected`
+ * (422 under `idempotency_key`) and `isForbidden` (403 — e.g. a product such as
+ * card tokenization or recurring payments is not enabled for the account) to
+ * branch on the common cases without matching on status codes. Those statuses
+ * are also thrown as {@link GetpayinNotFoundError}, {@link GetpayinConflictError}
+ * and {@link GetpayinIdempotencyKeyError}, which are still `GetpayinApiError`s;
+ * `message` always carries the server's own explanation.
  */
 export class GetpayinApiError extends GetpayinError {
   readonly status: number;
@@ -66,9 +70,28 @@ export class GetpayinApiError extends GetpayinError {
     this.retryAfterMs = params.retryAfterMs;
   }
 
-  /** True when the API rejected the request as a duplicate (idempotency conflict). */
+  /**
+   * True when the API answered 409: a refund or recurring request that reused a
+   * key or reference with different terms, or a delete refused because the
+   * record is still in use. `message` says which.
+   */
   get isIdempotencyConflict(): boolean {
     return this.status === 409;
+  }
+
+  /** True when the API could not find what the request named (HTTP 404). */
+  get isNotFound(): boolean {
+    return this.status === 404;
+  }
+
+  /**
+   * True when the API refused the `Idempotency-Key` (HTTP 422 with an error under
+   * `idempotency_key`): the key was already used for a different request, it is
+   * longer than 64 characters, or the record it created was deleted since. Send
+   * a new key for a new request.
+   */
+  get isIdempotencyKeyRejected(): boolean {
+    return this.status === 422 && this.errors !== undefined && 'idempotency_key' in this.errors;
   }
 
   /**
@@ -87,6 +110,49 @@ export class GetpayinApiError extends GetpayinError {
    */
   get isForbidden(): boolean {
     return this.status === 403;
+  }
+}
+
+/**
+ * Thrown when the API answers 404: what the request named does not exist for
+ * this integration. `message` is the server's explanation.
+ */
+export class GetpayinNotFoundError extends GetpayinApiError {
+  constructor(message: string, params: ConstructorParameters<typeof GetpayinApiError>[1]) {
+    super(message, params);
+    this.name = 'GetpayinNotFoundError';
+  }
+}
+
+/**
+ * Thrown when the API answers 409. A refund or a recurring request answers 409
+ * when its key or reference was already used with different terms; a delete
+ * answers 409 while the record is still in use. `message` is the server's
+ * explanation, so show it to whoever can act on it.
+ */
+export class GetpayinConflictError extends GetpayinApiError {
+  constructor(message: string, params: ConstructorParameters<typeof GetpayinApiError>[1]) {
+    super(message, params);
+    this.name = 'GetpayinConflictError';
+  }
+}
+
+/**
+ * Thrown when the API refuses the `Idempotency-Key` with 422 under
+ * `idempotency_key`. Depending on the integration, a payment (`invoices.create`,
+ * `cards.charge`, `vcc.charge`) answers a reused key with a different request
+ * this way, where an older integration instead gets the first payment back.
+ * Products and customers always refuse it. The same refusal covers a key longer
+ * than 64 characters and a key whose record was deleted since.
+ *
+ * `message` is the server's sentence about the key. Nothing was charged: send a
+ * new key for a new request, or the same key with the same request to read the
+ * first result again.
+ */
+export class GetpayinIdempotencyKeyError extends GetpayinApiError {
+  constructor(message: string, params: ConstructorParameters<typeof GetpayinApiError>[1]) {
+    super(message, params);
+    this.name = 'GetpayinIdempotencyKeyError';
   }
 }
 

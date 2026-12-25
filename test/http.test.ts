@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { FetchLike } from '../src/config';
-import { GetpayinApiError, GetpayinConnectionError } from '../src/errors';
+import {
+  GetpayinApiError,
+  GetpayinConflictError,
+  GetpayinConnectionError,
+  GetpayinIdempotencyKeyError,
+  GetpayinNotFoundError,
+  GetpayinValidationError,
+} from '../src/errors';
 import { execute } from '../src/http';
 import { fakeConfig, fakeFetch } from './helpers';
 
@@ -216,5 +223,152 @@ describe('execute', () => {
 
     expect(error).toBeInstanceOf(GetpayinConnectionError);
     expect(error.message).toContain('timed out');
+  });
+
+  it('throws a typed not-found error for 404 and exposes the message', async () => {
+    const { fetch } = fakeFetch(() => ({
+      status: 404,
+      json: { success: false, data: { message: 'Product not found for this integration.' } },
+    }));
+    const error = (await execute(fakeConfig({ fetch }), {
+      method: 'GET',
+      path: '/x',
+    }).catch((e) => e)) as GetpayinNotFoundError;
+
+    expect(error).toBeInstanceOf(GetpayinNotFoundError);
+    expect(error).toBeInstanceOf(GetpayinApiError);
+    expect(error.isNotFound).toBe(true);
+    expect(error.status).toBe(404);
+    expect(error.message).toBe('Product not found for this integration.');
+  });
+
+  it('throws a typed conflict error for 409 and exposes the message', async () => {
+    const { fetch } = fakeFetch(() => ({
+      status: 409,
+      json: { success: false, data: { message: 'This product is still on a pay request.' } },
+    }));
+    const error = (await execute(fakeConfig({ fetch }), {
+      method: 'POST',
+      path: '/x',
+      body: {},
+    }).catch((e) => e)) as GetpayinConflictError;
+
+    expect(error).toBeInstanceOf(GetpayinConflictError);
+    expect(error.isIdempotencyConflict).toBe(true);
+    expect(error.message).toBe('This product is still on a pay request.');
+  });
+
+  it('throws a typed idempotency key error for 422 under idempotency_key', async () => {
+    const { fetch } = fakeFetch(() => ({
+      status: 422,
+      json: {
+        success: false,
+        message: 'The given data was invalid.',
+        errors: {
+          idempotency_key: [
+            'This Idempotency-Key was already used for a different request. Send a new key for a new request.',
+          ],
+        },
+      },
+    }));
+    const error = (await execute(fakeConfig({ fetch }), {
+      method: 'POST',
+      path: '/api/v2/integration/init',
+      body: {},
+      idempotencyKey: 'key-1',
+    }).catch((e) => e)) as GetpayinIdempotencyKeyError;
+
+    expect(error).toBeInstanceOf(GetpayinIdempotencyKeyError);
+    expect(error).toBeInstanceOf(GetpayinApiError);
+    expect(error.isIdempotencyKeyRejected).toBe(true);
+    expect(error.status).toBe(422);
+    expect(error.message).toBe(
+      'This Idempotency-Key was already used for a different request. Send a new key for a new request.',
+    );
+    expect(error.errors).toHaveProperty('idempotency_key');
+  });
+
+  it('leaves every other 422 a plain API error', async () => {
+    const { fetch } = fakeFetch(() => ({
+      status: 422,
+      json: { success: false, message: 'Invalid signature.', errors: { signature: ['x'] } },
+    }));
+    const error = (await execute(fakeConfig({ fetch }), {
+      method: 'POST',
+      path: '/x',
+      body: {},
+    }).catch((e) => e)) as GetpayinApiError;
+
+    expect(error).not.toBeInstanceOf(GetpayinIdempotencyKeyError);
+    expect(error.isIdempotencyKeyRejected).toBe(false);
+    expect(error.message).toBe('Invalid signature.');
+  });
+
+  it('does not retry a 422 idempotency refusal', async () => {
+    const { fetch, calls } = fakeFetch(() => ({
+      status: 422,
+      json: { success: false, errors: { idempotency_key: ['used'] } },
+    }));
+
+    await execute(fakeConfig({ fetch }), {
+      method: 'POST',
+      path: '/x',
+      body: {},
+      idempotencyKey: 'key-1',
+    }).catch(() => undefined);
+
+    expect(calls).toHaveLength(1);
+  });
+});
+
+describe('Idempotency-Key validation', () => {
+  const post = (idempotencyKey: string) => ({
+    method: 'POST' as const,
+    path: '/x',
+    body: {},
+    idempotencyKey,
+  });
+
+  it('refuses a key longer than 64 characters before anything is sent', async () => {
+    const { fetch, calls } = fakeFetch(() => ({ json: { success: true, data: {} } }));
+
+    const error = (await execute(fakeConfig({ fetch }), post('k'.repeat(65))).catch(
+      (e) => e,
+    )) as GetpayinValidationError;
+
+    expect(error).toBeInstanceOf(GetpayinValidationError);
+    expect(error.field).toBe('idempotencyKey');
+    expect(calls).toHaveLength(0);
+  });
+
+  it('accepts a key of exactly 64 characters', async () => {
+    const { fetch, calls } = fakeFetch(() => ({ json: { success: true, data: {} } }));
+
+    await execute(fakeConfig({ fetch }), post('k'.repeat(64)));
+
+    expect(calls[0]?.headers['Idempotency-Key']).toBe('k'.repeat(64));
+  });
+
+  it('counts characters, not bytes, as the server does', async () => {
+    const { fetch, calls } = fakeFetch(() => ({ json: { success: true, data: {} } }));
+
+    await execute(fakeConfig({ fetch }), post('\u20AC'.repeat(64)));
+    expect(calls).toHaveLength(1);
+
+    await expect(execute(fakeConfig({ fetch }), post('\u20AC'.repeat(65)))).rejects.toBeInstanceOf(
+      GetpayinValidationError,
+    );
+  });
+
+  it('treats a blank key as no key: not sent, and the request is not retried', async () => {
+    const { fetch, calls } = fakeFetch(() => ({
+      status: 503,
+      json: { success: false, message: 'down' },
+    }));
+
+    await execute(fakeConfig({ fetch, maxRetries: 2 }), post('   ')).catch(() => undefined);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.headers['Idempotency-Key']).toBeUndefined();
   });
 });
