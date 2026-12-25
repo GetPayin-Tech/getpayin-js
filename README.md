@@ -644,15 +644,29 @@ may already be charged. It is not a decline: treat the outcome as unknown and
 check your records or the webhook before you charge again. The SDK never retries
 it.
 
-A `cards.charge`, `cards.completeAuthentication` or `vcc.charge` that gets a `2xx`
-answer whose body is not a JSON object is also thrown as
-`GetpayinChargeUnconfirmedError`, with the real status. The outcome is unknown and
-the card may already be charged, so check your records or the webhook before you
-charge again. A `payments.settle`, `payments.void` or
-`payments.reverseAuthorization` that gets such an answer throws a
-`GetpayinApiError` with the real status that says the outcome is unknown: call
-`payments.checkStatus` before you send it again. The SDK never retries any of
-them.
+`GetpayinChargeUnconfirmedError` and `GetpayinChargeAlreadySubmittedError` both
+extend `GetpayinOutcomeUnknownError`, so one `catch` handles every case where the
+outcome of a write is unknown. The SDK never retries any of them.
+
+A `2xx` answer whose body is not a JSON object holding a `data` object (not JSON,
+`{}`, `{"success":true}`, `data: null`, or a list) is handled by the call that got
+it, and always carries the real status:
+
+- `cards.charge`, `cards.completeAuthentication` and `vcc.charge` throw
+  `GetpayinChargeUnconfirmedError`. The card may already be charged, so check your
+  records or the webhook before you charge again.
+- `payments.settle`, `payments.void`, `payments.reverseAuthorization` and
+  `payments.refund` throw `GetpayinOutcomeUnknownError`: call `payments.checkStatus`
+  before you send the request again.
+- `payments.checkStatus`, the list calls and the get calls throw a plain
+  `GetpayinApiError`.
+
+A genuine `202` `requires_authentication` answer to `cards.charge` is still
+returned as a result.
+
+A response body that is cut off, at any status, or that does not arrive within
+`timeoutMs` is a `GetpayinConnectionError`, so a call with an `idempotencyKey`
+retries with the same key.
 
 ## Verifying webhooks
 
@@ -719,8 +733,13 @@ string, a `URL`, or the parameters as an object.
 
 The `redirectionUrl` you register for a payment must not contain a `#fragment`.
 The result parameters are added to it as a query string, and browsers never send a
-fragment to a server. For the same reason `verify` refuses a string that contains a
-raw `#`, and a query that contains a raw `?` (the server percent-encodes both).
+fragment to a server.
+
+A string you pass to `verify` must start with `scheme://` or `/`, or be a bare
+query (one leading `?` is allowed, so `location.search` works as it is). `verify`
+refuses a string with a second `?`, and any string with a `#`, because the server
+percent-encodes both. If your return scheme has a query of its own, it must
+percent-encode `?` and `#`.
 
 On a server, pass the parsed object your framework already gives you, such as
 Express's `req.query`, the `searchParams` of a Next.js request, or a
@@ -766,18 +785,19 @@ payment and the return link as what to show them.
 
 Every failure is a subclass of `GetpayinError`:
 
-| Error                                 | When                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GetpayinConfigError`                 | Invalid client configuration (missing tokens, no `fetch`).                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `GetpayinApiError`                    | The API returned an error. Carries `status`, `errors`, `raw`, `retryAfterMs`, `isNotFound` (404), `isIdempotencyConflict` (409), `isIdempotencyKeyRejected` (422 under `idempotency_key`), `isRateLimited` (429), and `isForbidden` (403, e.g. card saving or recurring payments not enabled for the account). `message` is the server's own explanation.                                                                                                                                     |
-| `GetpayinNotFoundError`               | A `GetpayinApiError` for 404.                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `GetpayinConflictError`               | A `GetpayinApiError` for 409: a refund or recurring request reused with different terms, or a delete of something still in use.                                                                                                                                                                                                                                                                                                                                                               |
-| `GetpayinIdempotencyKeyError`         | A `GetpayinApiError` for 422 under `idempotency_key`: the key was used for a different request. Send a new key.                                                                                                                                                                                                                                                                                                                                                                               |
-| `GetpayinChargeAlreadySubmittedError` | A `GetpayinApiError` for the 422 "This charge was already submitted with the same idempotency key.": the first attempt was recorded and its outcome is unknown. Check your records or the webhook before charging again.                                                                                                                                                                                                                                                                      |
-| `GetpayinChargeUnconfirmedError`      | A `GetpayinApiError` for a `vcc.charge` 422 with `unconfirmed: true` (`charge_unconfirmed`): the bank did not answer, or an earlier attempt for the same card and amount is still unanswered, so the card may already be charged. It is not a decline. Also thrown, with the real status, when `cards.charge`, `cards.completeAuthentication` or `vcc.charge` gets a 2xx answer that is not a JSON object. Check your records or the webhook before charging again. The SDK never retries it. |
-| `GetpayinValidationError`             | Thrown before sending when the parameters cannot make a valid call (a US or CA address without its state, an idempotency key over 64 characters or not printable ASCII, a missing payer field, bad `items`). Carries `field`.                                                                                                                                                                                                                                                                 |
-| `GetpayinSignatureError`              | A webhook signature did not verify.                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `GetpayinConnectionError`             | Network failure or timeout (no HTTP response).                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Error                                 | When                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GetpayinConfigError`                 | Invalid client configuration (missing tokens, no `fetch`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `GetpayinApiError`                    | The API returned an error. Carries `status`, `errors`, `raw`, `retryAfterMs`, `isNotFound` (404), `isIdempotencyConflict` (409), `isIdempotencyKeyRejected` (422 under `idempotency_key`), `isRateLimited` (429), and `isForbidden` (403, e.g. card saving or recurring payments not enabled for the account). `message` is the server's own explanation.                                                                                                                                                                        |
+| `GetpayinNotFoundError`               | A `GetpayinApiError` for 404.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `GetpayinConflictError`               | A `GetpayinApiError` for 409: a refund or recurring request reused with different terms, or a delete of something still in use.                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `GetpayinIdempotencyKeyError`         | A `GetpayinApiError` for 422 under `idempotency_key`: the key was used for a different request. Send a new key.                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `GetpayinOutcomeUnknownError`         | A `GetpayinApiError` for a write whose outcome is unknown: `payments.settle`, `payments.void`, `payments.reverseAuthorization` or `payments.refund` got a 2xx answer that is not a JSON object holding a `data` object. Carries the real status. Check the invoice with `payments.checkStatus` before sending it again. The parent of the next two errors. Never retried.                                                                                                                                                        |
+| `GetpayinChargeAlreadySubmittedError` | A `GetpayinOutcomeUnknownError` for the 422 "This charge was already submitted with the same idempotency key.": the first attempt was recorded and its outcome is unknown. Check your records or the webhook before charging again.                                                                                                                                                                                                                                                                                              |
+| `GetpayinChargeUnconfirmedError`      | A `GetpayinOutcomeUnknownError` for a `vcc.charge` 422 with `unconfirmed: true` (`charge_unconfirmed`): the bank did not answer, or an earlier attempt for the same card and amount is still unanswered, so the card may already be charged. It is not a decline. Also thrown, with the real status, when `cards.charge`, `cards.completeAuthentication` or `vcc.charge` gets a 2xx answer that is not a JSON object holding a `data` object. Check your records or the webhook before charging again. The SDK never retries it. |
+| `GetpayinValidationError`             | Thrown before sending when the parameters cannot make a valid call (a US or CA address without its state, an idempotency key over 64 characters or not printable ASCII, a missing payer field, bad `items`). Carries `field`.                                                                                                                                                                                                                                                                                                    |
+| `GetpayinSignatureError`              | A webhook signature did not verify.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `GetpayinConnectionError`             | Network failure, timeout, or a response body that was cut off or stalled (no complete HTTP response). Separate from the unknown-outcome errors.                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ```ts
 import { GetpayinApiError } from '@getpayin/getpayin';
