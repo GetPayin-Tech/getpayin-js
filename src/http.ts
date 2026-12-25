@@ -221,7 +221,13 @@ function sleep(ms: number, signal: AbortSignal | undefined, path: string): Promi
   });
 }
 
-/** One attempt: send, then map the response onto the success envelope or an error. */
+/**
+ * One attempt: send, read the whole body, then map the response onto the
+ * success envelope or an error. The timeout covers the body read too, and a body
+ * that cannot be read to the end (cut off, or stalled past the timeout) is a
+ * {@link GetpayinConnectionError} at any status, so a keyed call retries with the
+ * same key.
+ */
 async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions): Promise<T> {
   const url = buildUrl(config.baseUrl, options.path, options.query);
 
@@ -246,6 +252,7 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
   const timer = setTimeout(() => controller.abort(), config.timeoutMs);
 
   let response: FetchResponse;
+  let rawText: string;
 
   try {
     response = await config.fetch(url, {
@@ -254,6 +261,7 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
       body,
       signal: controller.signal,
     });
+    rawText = await response.text();
   } catch (error) {
     if (controller.signal.aborted && !options.signal?.aborted) {
       throw new GetpayinConnectionError(
@@ -268,7 +276,6 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
     options.signal?.removeEventListener('abort', onAbort);
   }
 
-  const rawText = await response.text().catch(() => '');
   const parsed = safeJsonParse(rawText);
 
   if (options.acceptStatuses?.includes(response.status) === true && isJsonObject(parsed)) {

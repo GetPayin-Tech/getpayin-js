@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+import type { FetchLike } from '../src/config';
+import { GetpayinApiError, GetpayinConnectionError } from '../src/errors';
+import { execute } from '../src/http';
+import { fakeConfig } from './helpers';
+
+/**
+ * A fetch whose headers arrive at once. The body is built per call by `body`,
+ * which gets the request's abort signal the way a real fetch body does.
+ */
+function fetchWithBody(
+  status: number,
+  body: (signal: AbortSignal | undefined) => Promise<string>,
+): { fetch: FetchLike; calls: { count: number; keys: Array<string | undefined> } } {
+  const calls = { count: 0, keys: [] as Array<string | undefined> };
+
+  const fetch: FetchLike = async (_url, init) => {
+    calls.count++;
+    calls.keys.push(init.headers['Idempotency-Key']);
+
+    return {
+      status,
+      ok: status >= 200 && status < 300,
+      headers: { get: () => null },
+      text: () => body(init.signal),
+    };
+  };
+
+  return { fetch, calls };
+}
+
+function stalled(signal: AbortSignal | undefined): Promise<string> {
+  return new Promise((_resolve, reject) => {
+    signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+  });
+}
+
+function cutOff(): Promise<string> {
+  return Promise.reject(new TypeError('terminated'));
+}
+
+describe('reading the response body', () => {
+  it('times out a body that stalls after the headers', async () => {
+    const { fetch, calls } = fetchWithBody(200, stalled);
+    const started = Date.now();
+
+    const error = await execute(fakeConfig({ fetch, timeoutMs: 50, maxRetries: 0 }), {
+      method: 'POST',
+      path: '/x',
+      body: {},
+    }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(GetpayinConnectionError);
+    expect((error as Error).message).toContain('timed out after 50ms');
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(calls.count).toBe(1);
+  });
+
+  it('retries a keyed call whose body stalled, with the same key', async () => {
+    const { fetch, calls } = fetchWithBody(200, stalled);
+
+    const error = await execute(fakeConfig({ fetch, timeoutMs: 30, maxRetries: 2 }), {
+      method: 'POST',
+      path: '/x',
+      body: {},
+      idempotencyKey: 'key-1',
+    }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(GetpayinConnectionError);
+    expect(calls.keys).toEqual(['key-1', 'key-1', 'key-1']);
+  });
+
+  it('turns a cut-off 422 body into a connection error, not an API error', async () => {
+    const { fetch } = fetchWithBody(422, cutOff);
+
+    const error = await execute(fakeConfig({ fetch, maxRetries: 0 }), {
+      method: 'POST',
+      path: '/x',
+      body: {},
+    }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(GetpayinConnectionError);
+    expect(error).not.toBeInstanceOf(GetpayinApiError);
+  });
+
+  it('retries a keyed call whose 2xx body was cut off, with the same key', async () => {
+    let attempt = 0;
+    const { fetch, calls } = fetchWithBody(200, () =>
+      ++attempt === 1
+        ? cutOff()
+        : Promise.resolve(JSON.stringify({ success: true, data: { ok: 1 } })),
+    );
+
+    const result = await execute(fakeConfig({ fetch, maxRetries: 2 }), {
+      method: 'POST',
+      path: '/x',
+      body: {},
+      idempotencyKey: 'key-2',
+    });
+
+    expect(result).toEqual({ ok: 1 });
+    expect(calls.keys).toEqual(['key-2', 'key-2']);
+  });
+
+  it('never retries an unkeyed write whose body was cut off', async () => {
+    const { fetch, calls } = fetchWithBody(200, cutOff);
+
+    const error = await execute(fakeConfig({ fetch, maxRetries: 2 }), {
+      method: 'POST',
+      path: '/x',
+      body: {},
+    }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(GetpayinConnectionError);
+    expect(calls.count).toBe(1);
+  });
+});
