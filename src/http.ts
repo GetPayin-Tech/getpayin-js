@@ -14,14 +14,14 @@ import { VERSION } from './version';
 /**
  * Options for a single API request.
  *
- * - `path` — begins with a slash, e.g. `/api/v2/integration/init`.
+ * - `path`: begins with a slash, e.g. `/api/v2/integration/init`.
  * - `body`: JSON body for POST and PATCH: wire fields, already trimmed and
  *   coerced; a list stays a list.
  * - `query`: query parameters. GET and DELETE carry the token and signatures
  *   here, because those methods have no body.
- * - `idempotencyKey` — sent as the `Idempotency-Key` header when provided.
- * - `signal` — optional caller abort signal, combined with the timeout.
- * - `replaySafe` — overrides the default replay-safety rule; set `true` for
+ * - `idempotencyKey`: sent as the `Idempotency-Key` header when provided.
+ * - `signal`: optional caller abort signal, combined with the timeout.
+ * - `replaySafe`: overrides the default replay-safety rule; set `true` for
  *   POSTs that are pure reads (check-status) so they can be retried.
  * - `envelope`: resolve with the whole success envelope instead of its `data`,
  *   for answers that carry more beside it (a list's `meta`).

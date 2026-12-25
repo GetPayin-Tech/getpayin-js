@@ -626,9 +626,11 @@ try {
 }
 ```
 
-A keyed `cards.charge` or `vcc.charge` that is sent again after a timeout can be
+A `cards.charge` or `vcc.charge` that is sent again after a timeout can be
 answered `422` with "This charge was already submitted with the same idempotency
-key." and no field errors. The SDK throws it as
+key." and no field errors. A `vcc.charge` sent with no key gets it too when it
+repeats the same card, amount, currency and purpose shortly after an earlier
+one. The SDK throws it as
 `GetpayinChargeAlreadySubmittedError`. It is not a decline: the first attempt was
 recorded and may still be running or waiting for the payer. Treat the outcome as
 unknown, and check the payment against your own records or wait for its webhook
@@ -744,7 +746,7 @@ Every failure is a subclass of `GetpayinError`:
 | `GetpayinIdempotencyKeyError`         | A `GetpayinApiError` for 422 under `idempotency_key`: the key was used for a different request. Send a new key.                                                                                                                                                                                                                                           |
 | `GetpayinChargeAlreadySubmittedError` | A `GetpayinApiError` for the 422 "This charge was already submitted with the same idempotency key.": the first attempt was recorded and its outcome is unknown. Check your records or the webhook before charging again.                                                                                                                                  |
 | `GetpayinChargeUnconfirmedError`      | A `GetpayinApiError` for a `vcc.charge` 422 with `unconfirmed: true` (`charge_unconfirmed`): the bank did not answer, or an earlier attempt for the same card and amount is still unanswered, so the card may already be charged. It is not a decline. Check your records or the webhook before charging again. The SDK never retries it.                 |
-| `GetpayinValidationError`             | Thrown before sending when the parameters cannot make a valid call (a US or CA address without its state, an idempotency key over 64 characters, a missing payer field, bad `items`). Carries `field`.                                                                                                                                                    |
+| `GetpayinValidationError`             | Thrown before sending when the parameters cannot make a valid call (a US or CA address without its state, an idempotency key over 64 characters or not printable ASCII, a missing payer field, bad `items`). Carries `field`.                                                                                                                             |
 | `GetpayinSignatureError`              | A webhook signature did not verify.                                                                                                                                                                                                                                                                                                                       |
 | `GetpayinConnectionError`             | Network failure or timeout (no HTTP response).                                                                                                                                                                                                                                                                                                            |
 
@@ -770,14 +772,14 @@ when present.
 
 **A request is only ever replayed when replaying it cannot double-charge:**
 
-| Replayed                                                                                                                  | Not replayed                                                                               |
-| ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| All `GET`s (`recurring.status`, every product and customer read)                                                          | `vcc.charge`, `cards.charge`, `invoices.create` without a key                              |
-| `payments.checkStatus` (a pure read, no key needed)                                                                       | `recurring.create`, `payments.refund` without a key                                        |
-| `invoices.create`, `vcc.charge`, `cards.charge`, `payments.refund`, `recurring.create`, when you pass an `idempotencyKey` | `payments.settle`, `payments.void`, `payments.reverseAuthorization`, with or without a key |
-| `products.create`, `customers.create` (the SDK makes a key)                                                               | `cards.createTokenization`, `cards.completeAuthentication`                                 |
-|                                                                                                                           | `recurring.cancel` / `pause` / `resume` / `payEarly`                                       |
-|                                                                                                                           | `products` and `customers` `update` and `delete`                                           |
+| Replayed                                                                                                                  | Not replayed                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| All `GET`s (`recurring.status`, every product and customer read)                                                          | `vcc.charge`, `cards.charge`, `invoices.create` without a key                                           |
+| `payments.checkStatus` (a pure read, no key needed)                                                                       | `recurring.create`, `payments.refund` without a key                                                     |
+| `invoices.create`, `vcc.charge`, `cards.charge`, `payments.refund`, `recurring.create`, when you pass an `idempotencyKey` | `payments.settle`, `payments.void`, `payments.reverseAuthorization`, with or without a key              |
+| `products.create`, `customers.create` (the SDK makes a key)                                                               | `cards.createTokenization`, `cards.setupAuthentication`, `cards.completeAuthentication`, `cards.revoke` |
+|                                                                                                                           | `recurring.cancel` / `pause` / `resume` / `payEarly`                                                    |
+|                                                                                                                           | `products` and `customers` `update` and `delete`                                                        |
 
 A key makes a retry safe only where the API honors it: it then returns the first
 result for the same request. For a payment, the retry sends the same request, so
