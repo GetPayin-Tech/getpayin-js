@@ -11,8 +11,7 @@ import type { SignatureContext } from './signature';
  * such as Express's `req.query`. Values are typed `unknown` so a framework's
  * parsed object fits; anything but a string or number is refused at runtime.
  */
-export type ReturnLinkInput =
-  string | URL | URLSearchParams | Readonly<Record<string, unknown>>;
+export type ReturnLinkInput = string | URL | URLSearchParams | Readonly<Record<string, unknown>>;
 
 /**
  * Which link is being checked. Version 2 signatures name the link they were made
