@@ -116,7 +116,8 @@ export class Webhooks {
    * never retried against version 1. Only a payload with no `signature_v2` is
    * checked against `signature`; that result has `signatureVersion` 1, leaves
    * `event` undefined (the name is not authenticated by version 1, see
-   * `unverifiedEvent`) and exposes only the four core fields. Pass
+   * `unverifiedEvent`) and vouches only for `success`, `invoiceId` and
+   * `invoiceStatus`; `message` is on `unverifiedMessage`. Pass
    * `requireSignatureV2` to refuse such a payload altogether.
    *
    * Note: GetPayin webhook signatures carry no timestamp, so this does not
@@ -328,9 +329,10 @@ export class Webhooks {
 
   /**
    * The event for a payload that only a version 1 signature vouched for. Only
-   * the four core fields are trusted: the fields after them (a reference, a
-   * mandate or card detail) and the event name are not read as verified. They stay on `raw`, and the claimed event
-   * name is on `unverifiedEvent`.
+   * `success`, `invoiceId` and `invoiceStatus` are trusted, because their shapes
+   * are fixed. `message`, the fields after it (a reference, a mandate or card detail)
+   * and the event name are not read as verified. The claimed event name is on `unverifiedEvent` and the
+   * claimed message on `unverifiedMessage`; the rest stay on `raw`.
    */
   private toLegacyEvent(payload: WebhookPayload): WebhookEvent {
     return {
@@ -339,7 +341,7 @@ export class Webhooks {
       success: Number(payload.success) === 1,
       invoiceId: Number(payload.invoice_id),
       invoiceStatus: payload.invoice_status,
-      message: payload.message ?? null,
+      unverifiedMessage: payload.message ?? null,
       raw: payload,
     };
   }

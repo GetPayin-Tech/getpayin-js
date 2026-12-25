@@ -653,9 +653,10 @@ What you can trust on the result:
 
 - `event.signatureVersion` is `2` or `1`. At **version 2**, every field the
   signature covers is verified, `event` included.
-- At **version 1**, only `success`, `invoiceId`, `invoiceStatus` and `message` are
-  verified. `event` is left `undefined`; the name the payload claims is on
-  `unverifiedEvent`. Everything else stays on `raw` and is not authenticated.
+- At **version 1**, only `success`, `invoiceId` and `invoiceStatus` are verified.
+  `event` and `message` are left `undefined`; the name and text the payload claims
+  are on `unverifiedEvent` and `unverifiedMessage`. Everything else stays on `raw`
+  and is not authenticated.
 - `eventTriggeredAt`, `timezone`, `authCode`, `refundAmount` and `refundCurrency`
   are delivered **outside both signatures**. Use them as information, not proof.
   For a refund, confirm the amount with `payments.checkStatus` if it matters.
@@ -682,7 +683,9 @@ link.externalReference; // signed, when you sent one
 ```
 
 `success`, `invoice_id`, `invoice_status`, `message` and `external_reference` are
-signed. `state`, `auth_code` and `card_token` are added after the signatures and
+signed, and verified under `signature_v2`. Under version 1 only `success`,
+`invoiceId` and `invoiceStatus` are: `message` is left `undefined` and the text
+the link claims is on `unverifiedMessage`. `state`, `auth_code` and `card_token` are added after the signatures and
 are **not**: `expectedState` makes the check on `state` for you, and a card token
 on a return link is for display only (take the card from the webhook). As with
 webhooks, a link that carries `signature_v2` must verify under it, and

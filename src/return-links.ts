@@ -41,9 +41,10 @@ export interface VerifyReturnLinkOptions {
  * A return link whose signature verified.
  *
  * `signatureVersion` 2 means `success`, `invoiceId`, `invoiceStatus`, `message`
- * and `externalReference` are all authenticated. At version 1 only the first four
- * are; `externalReference` is left undefined (read it from `raw`, knowing it is
- * not authenticated).
+ * and `externalReference` are all authenticated. At version 1 only `success`,
+ * `invoiceId` and `invoiceStatus` are: `message` is left undefined and the text
+ * the link claims is on `unverifiedMessage`, and `externalReference` is left
+ * undefined (read it from `raw`, knowing it is not authenticated).
  *
  * `state` travels outside both signatures and is yours to compare, which
  * `expectedState` does for you. Other fields on the link are not verified, so do
@@ -54,7 +55,8 @@ export interface VerifiedReturnLink {
   success: boolean;
   invoiceId: number;
   invoiceStatus: string;
-  message: string;
+  message?: string;
+  unverifiedMessage?: string;
   externalReference?: string;
   state?: string;
   authCode?: string;
@@ -106,7 +108,8 @@ export class ReturnLinks {
    *
    * When the link carries `signature_v2` it must verify, and a mismatch is never
    * retried against version 1. Only a link with no `signature_v2` is checked
-   * against `signature`, and then only against the exact shape the server sends.
+   * against `signature`, and then only against the exact shape the server sends;
+   * that result leaves `message` undefined, see {@link VerifiedReturnLink}.
    */
   verify(link: ReturnLinkInput, options: VerifyReturnLinkOptions): VerifiedReturnLink {
     const params = this.parameters(link);
@@ -243,9 +246,14 @@ export class ReturnLinks {
       success: params.success === '1',
       invoiceId: Number(params.invoice_id),
       invoiceStatus: params.invoice_status ?? '',
-      message: params.message ?? '',
       raw: params,
     };
+
+    if (signatureVersion === 2) {
+      link.message = params.message ?? '';
+    } else {
+      link.unverifiedMessage = params.message ?? '';
+    }
 
     if (signatureVersion === 2 && params.external_reference !== undefined) {
       link.externalReference = params.external_reference;

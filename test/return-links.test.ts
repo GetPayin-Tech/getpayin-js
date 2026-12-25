@@ -66,6 +66,8 @@ describe('ReturnLinks.verify against links the server built', () => {
 
       expect(link.signatureVersion).toBe(1);
       expect(link.invoiceId).toBe(Number(testCase.fields.invoice_id));
+      expect(link.message).toBeUndefined();
+      expect(link.unverifiedMessage).toBe(testCase.fields.message ?? '');
       expect(link.externalReference).toBeUndefined();
     });
   }

@@ -365,7 +365,8 @@ describe('version 1 verification, when signature_v2 is absent', () => {
     expect(event.success).toBe(true);
     expect(event.invoiceId).toBe(555);
     expect(event.invoiceStatus).toBe('PAID');
-    expect(event.message).toBe('ok');
+    expect(event.message).toBeUndefined();
+    expect(event.unverifiedMessage).toBe('ok');
     expect(event.mandateId).toBeUndefined();
     expect(event.externalReference).toBeUndefined();
     expect(event.authCode).toBeUndefined();
