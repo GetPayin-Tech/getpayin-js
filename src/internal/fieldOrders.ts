@@ -1,11 +1,13 @@
 import type {
   AmountParams,
   ChargeTokenParams,
+  CompleteAuthenticationParams,
   CreateInvoiceParams,
   CreateRecurringParams,
   CreateTokenizationParams,
   InvoiceRef,
   RevokeTokenParams,
+  SetupAuthenticationParams,
   VccChargeParams,
 } from '../types';
 
@@ -188,8 +190,14 @@ export const TOKENIZATION_CREATE: EndpointSpec<CreateTokenizationParams> = {
   ],
 };
 
+/**
+ * Charges a stored card. The fields sign in the documented field order: the billing
+ * block, the per-country state fields right after `city`, then the payer-device
+ * and 3-D Secure fields, then `items` last.
+ */
 export const CARD_CHARGE: EndpointSpec<ChargeTokenParams> = {
   method: 'POST',
+  idempotent: true,
   path: '/api/v2/integration/tokens/charge',
   operation: 'integration.v2.tokens.charge',
   countryStateBlock: true,
@@ -207,6 +215,37 @@ export const CARD_CHARGE: EndpointSpec<ChargeTokenParams> = {
     { sdk: 'country', wire: 'country' },
     { sdk: 'address', wire: 'address' },
     { sdk: 'city', wire: 'city' },
+    { sdk: 'cvv', wire: 'cvv' },
+    { sdk: 'customerIp', wire: 'customer_ip' },
+    { sdk: 'userAgent', wire: 'user_agent' },
+    { sdk: 'deviceFingerprintId', wire: 'device_fingerprint_id' },
+    { sdk: 'authenticationReturnUrl', wire: 'authentication_return_url' },
+    { sdk: 'authenticationChallenge', wire: 'authentication_challenge' },
+    { sdk: 'authenticationReferenceId', wire: 'authentication_reference_id' },
+    { sdk: 'items', wire: 'items', items: true },
+  ],
+};
+
+/** The first step of a 3-D Secure charge: profile the payer's device. Nothing is charged. */
+export const CARD_AUTHENTICATION_SETUP: EndpointSpec<SetupAuthenticationParams> = {
+  method: 'POST',
+  path: '/api/v2/integration/tokens/authentication/setup',
+  operation: 'integration.v2.tokens.authentication.setup',
+  fields: [
+    { sdk: 'cardToken', wire: 'card_token' },
+    { sdk: 'reference', wire: 'reference' },
+  ],
+};
+
+/** The last step of a 3-D Secure charge: finish the charge the issuer paused. */
+export const CARD_AUTHENTICATION_COMPLETE: EndpointSpec<CompleteAuthenticationParams> = {
+  method: 'POST',
+  path: '/api/v2/integration/tokens/authentication/complete',
+  operation: 'integration.v2.tokens.authentication.complete',
+  fields: [
+    { sdk: 'cardToken', wire: 'card_token' },
+    { sdk: 'invoiceId', wire: 'invoice_id' },
+    { sdk: 'authenticationTransactionId', wire: 'authentication_transaction_id' },
   ],
 };
 

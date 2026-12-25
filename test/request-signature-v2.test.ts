@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { GetpayinClient } from '../src/client';
 import {
+  CARD_AUTHENTICATION_COMPLETE,
+  CARD_AUTHENTICATION_SETUP,
   CARD_CHARGE,
   CARD_REVOKE,
   INVOICE_CREATE,
@@ -31,6 +33,8 @@ type AnySpec = EndpointSpec<any>;
 
 const SPECS: Record<string, AnySpec> = {
   INVOICE_CREATE,
+  CARD_AUTHENTICATION_SETUP,
+  CARD_AUTHENTICATION_COMPLETE,
   PAYMENT_VOID,
   PAYMENT_REFUND,
   PAYMENT_SETTLE,

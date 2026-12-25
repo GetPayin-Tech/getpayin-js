@@ -320,25 +320,143 @@ export interface CreateTokenizationResult {
   expiresAt: string;
 }
 
-export interface ChargeTokenParams extends BillingAddress {
+/**
+ * The fields `cards.charge` takes whichever way the amount and the 3-D Secure
+ * step are given. The cardholder name and the billing address are optional: left
+ * out, the charge uses the customer stored with the card. When you send a
+ * `country`, a United States or Canadian one still needs its state and postal
+ * code.
+ *
+ * `cvv` is the card's security code, 3 or 4 digits, for a charge the payer is
+ * present for. It is sent to the gateway for this one charge and never stored.
+ * `customerIp`, `userAgent` and `deviceFingerprintId` describe the payer's device
+ * for fraud screening: send what you know of the payer's own, not your server's.
+ */
+export interface ChargeTokenBase extends Partial<BillingAddress> {
   cardToken: string;
   initiator: StoredCredentialInitiator;
-  firstName: string;
-  lastName: string;
+  firstName?: string;
+  lastName?: string;
   email?: string;
-  currency: CurrencyCode;
-  price: Numeric;
-  product: string;
   referenceNumber?: string;
+  cvv?: string;
+  customerIp?: string;
+  userAgent?: string;
+  deviceFingerprintId?: string;
 }
 
+/** What is charged: a price and a product name, or saved products. */
+export type ChargeAmount =
+  | {
+      items?: undefined;
+      currency: CurrencyCode;
+      price: Numeric;
+      product: string;
+    }
+  | {
+      items: PaymentItem[];
+      currency?: CurrencyCode;
+      price?: undefined;
+      product?: undefined;
+    };
+
+/** A charge that asks for no 3-D Secure step. */
+export interface ChargeWithoutAuthentication {
+  authenticationReturnUrl?: undefined;
+  authenticationReferenceId?: undefined;
+  authenticationChallenge?: undefined;
+}
+
+/**
+ * A charge that asks for 3-D Secure. `authenticationReferenceId` is the
+ * `referenceId` that `cards.setupAuthentication` returned after the payer's
+ * browser collected the device data, and `authenticationReturnUrl` is where the
+ * issuer sends the payer back to. They go together. `authenticationChallenge`
+ * is `'preference'` to ask the issuer to challenge the payer or `'mandate'` to
+ * require it; the issuer may still decide otherwise.
+ */
+export interface ChargeWithAuthentication {
+  authenticationReturnUrl: string;
+  authenticationReferenceId: string;
+  authenticationChallenge?: 'preference' | 'mandate';
+}
+
+/**
+ * Parameters for `cards.charge`. Pass `items`, 1 to 50 saved products with a
+ * quantity each, instead of `price`, `product` and `currency`: the amount is the
+ * sum of price times quantity, the products' currency is used, and a `currency`
+ * you send must be that currency.
+ *
+ * To ask for 3-D Secure, call `cards.setupAuthentication` first and pass its
+ * `referenceId` and a return URL; see {@link ChargeWithAuthentication}.
+ */
+export type ChargeTokenParams = ChargeTokenBase &
+  ChargeAmount &
+  (ChargeWithoutAuthentication | ChargeWithAuthentication);
+
 export interface ChargeTokenResult {
+  requiresAuthentication: false;
   invoiceId: number;
   invoiceNumber: string;
   amount: number;
   currency: string;
   paidStatus: string;
   cardToken: string;
+}
+
+/**
+ * The answer when the issuer wants the payer to authenticate before it will
+ * authorize (HTTP 202). Nothing is charged yet and nothing was declined: the
+ * charge waits on the payer.
+ *
+ * Show the payer the issuer's step-up page: post `accessToken` to `stepUpUrl`
+ * (for example in a hidden form inside an iframe), with `returnUrl` set to the
+ * `authenticationReturnUrl` you sent. When the payer comes back, finish the
+ * charge with `cards.completeAuthentication`, passing `invoiceId` and
+ * `authenticationTransactionId`.
+ */
+export interface ChargeTokenAuthenticationRequired {
+  requiresAuthentication: true;
+  invoiceId: number;
+  cardToken: string;
+  stepUpUrl: string;
+  accessToken: string;
+  authenticationTransactionId: string;
+  message: string | null;
+}
+
+/**
+ * Parameters for `cards.setupAuthentication`, the first step of a 3-D Secure
+ * charge. `reference` is your own name for it in the gateway's records; the card
+ * token is used when you send none.
+ */
+export interface SetupAuthenticationParams {
+  cardToken: string;
+  reference?: string;
+}
+
+/**
+ * What the browser needs to collect the payer's device data: load
+ * `deviceDataCollectionUrl` in the payer's browser with `accessToken`, then send
+ * `referenceId` as `authenticationReferenceId` on `cards.charge`. Nothing is
+ * charged by this call.
+ */
+export interface SetupAuthenticationResult {
+  cardToken: string;
+  referenceId: string;
+  accessToken: string;
+  deviceDataCollectionUrl: string;
+}
+
+/**
+ * Parameters for `cards.completeAuthentication`, the last step of a 3-D Secure
+ * charge: the `invoiceId` and `authenticationTransactionId` of the
+ * {@link ChargeTokenAuthenticationRequired} answer, once the payer is back.
+ */
+export interface CompleteAuthenticationParams {
+  cardToken: string;
+  invoiceId: Numeric;
+  authenticationTransactionId: string;
 }
 
 export interface RevokeTokenParams {

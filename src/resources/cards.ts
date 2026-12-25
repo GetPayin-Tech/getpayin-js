@@ -1,16 +1,29 @@
 import type { ResolvedConfig } from '../config';
+import { GetpayinApiError, GetpayinValidationError } from '../errors';
 import { execute } from '../http';
-import { CARD_CHARGE, CARD_REVOKE, TOKENIZATION_CREATE } from '../internal/fieldOrders';
+import {
+  CARD_AUTHENTICATION_COMPLETE,
+  CARD_AUTHENTICATION_SETUP,
+  CARD_CHARGE,
+  CARD_REVOKE,
+  TOKENIZATION_CREATE,
+} from '../internal/fieldOrders';
 import type { EndpointSpec } from '../internal/fieldOrders';
 import { buildSignedBody } from '../internal/sign-request';
+import { serverTrim } from '../internal/trim';
 import type {
+  ChargeTokenAuthenticationRequired,
   ChargeTokenParams,
   ChargeTokenResult,
+  ChargeWithoutAuthentication,
+  CompleteAuthenticationParams,
   CreateTokenizationParams,
   CreateTokenizationResult,
   RequestOverrides,
   RevokeTokenParams,
   RevokeTokenResult,
+  SetupAuthenticationParams,
+  SetupAuthenticationResult,
 } from '../types';
 
 interface RawTokenization {
@@ -31,6 +44,33 @@ interface RawTokenCharge {
   currency: string;
   paid_status: string;
   card_token: string;
+}
+
+interface RawAuthenticationRequired {
+  success?: boolean;
+  status?: string;
+  message?: string | null;
+  data?: {
+    invoice_id: number;
+    card_token: string;
+    step_up_url: string;
+    access_token: string;
+    authentication_transaction_id: string;
+  };
+}
+
+interface RawChargeAnswer {
+  success?: boolean;
+  status?: string;
+  message?: string | null;
+  data?: RawTokenCharge;
+}
+
+interface RawAuthenticationSetup {
+  card_token: string;
+  reference_id: string;
+  access_token: string;
+  device_data_collection_url: string;
 }
 
 interface RawRevoke {
@@ -78,21 +118,120 @@ export class Cards {
     };
   }
 
-  /** Charge a previously vaulted card (`POST /api/v2/integration/tokens/charge`). */
+  /**
+   * Charge a previously vaulted card (`POST /api/v2/integration/tokens/charge`).
+   *
+   * Pass `items` to charge saved products instead of `price`, `product` and
+   * `currency`. Pass `cvv`, `customerIp`, `userAgent` and `deviceFingerprintId`
+   * when the payer is present, for the gateway's checks.
+   *
+   * To ask for 3-D Secure, run the flow below. A charge that sends no
+   * authentication fields never resolves to an authentication step.
+   *
+   * 1. Call {@link Cards.setupAuthentication}, and load its
+   *    `deviceDataCollectionUrl` in the payer's browser with its `accessToken`.
+   * 2. Call `charge` with `authenticationReferenceId` set to the `referenceId` and
+   *    `authenticationReturnUrl` set to where the issuer returns the payer.
+   * 3. If the answer has `requiresAuthentication: true`, show the payer the
+   *    issuer's page: post `accessToken` to `stepUpUrl`. Nothing was charged and
+   *    nothing was declined.
+   * 4. When the payer returns, call {@link Cards.completeAuthentication} with the
+   *    `invoiceId` and `authenticationTransactionId` of that answer.
+   *
+   * A declined charge, including a failed authentication, throws
+   * {@link GetpayinApiError} with status 422 and the gateway's reason in `message`
+   * (`raw.reason_code` has its code). It has no invoice id; do not retry it as if
+   * it were a transient failure.
+   */
+  async charge(
+    params: ChargeTokenParams & ChargeWithoutAuthentication,
+    overrides?: RequestOverrides,
+  ): Promise<ChargeTokenResult>;
   async charge(
     params: ChargeTokenParams,
     overrides?: RequestOverrides,
-  ): Promise<ChargeTokenResult> {
-    const data = await this.send<RawTokenCharge, ChargeTokenParams>(CARD_CHARGE, params, overrides);
+  ): Promise<ChargeTokenResult | ChargeTokenAuthenticationRequired>;
+  async charge(
+    params: ChargeTokenParams,
+    overrides?: RequestOverrides,
+  ): Promise<ChargeTokenResult | ChargeTokenAuthenticationRequired> {
+    assertChargeParams(params);
+
+    const body = buildSignedBody(
+      CARD_CHARGE,
+      params,
+      this.config.publicToken,
+      this.config.hashToken,
+    );
+
+    const answer = await execute<RawChargeAnswer>(this.config, {
+      method: 'POST',
+      path: CARD_CHARGE.path,
+      body,
+      idempotencyKey: overrides?.idempotencyKey,
+      signal: overrides?.signal,
+      envelope: true,
+      acceptStatuses: [202],
+    });
+
+    if (answer.status === 'requires_authentication') {
+      return toAuthenticationRequired(answer as RawAuthenticationRequired);
+    }
+
+    if (answer.success !== true || answer.data === undefined) {
+      throw new GetpayinApiError(
+        answer.message ?? 'The charge did not complete and did not ask for authentication.',
+        { status: 202, raw: answer },
+      );
+    }
+
+    return toChargeResult(answer.data);
+  }
+
+  /**
+   * Begin 3-D Secure on a saved card
+   * (`POST /api/v2/integration/tokens/authentication/setup`). Nothing is charged.
+   * Load the returned `deviceDataCollectionUrl` in the payer's browser with the
+   * `accessToken`, then pass `referenceId` as `authenticationReferenceId` to
+   * {@link Cards.charge}.
+   */
+  async setupAuthentication(
+    params: SetupAuthenticationParams,
+    overrides?: Pick<RequestOverrides, 'signal'>,
+  ): Promise<SetupAuthenticationResult> {
+    const data = await this.send<RawAuthenticationSetup, SetupAuthenticationParams>(
+      CARD_AUTHENTICATION_SETUP,
+      params,
+      overrides,
+    );
 
     return {
-      invoiceId: data.invoice_id,
-      invoiceNumber: data.invoice_number,
-      amount: data.amount,
-      currency: data.currency,
-      paidStatus: data.paid_status,
       cardToken: data.card_token,
+      referenceId: data.reference_id,
+      accessToken: data.access_token,
+      deviceDataCollectionUrl: data.device_data_collection_url,
     };
+  }
+
+  /**
+   * Finish a charge the issuer paused for the payer
+   * (`POST /api/v2/integration/tokens/authentication/complete`). Pass the
+   * `invoiceId` and `authenticationTransactionId` from the
+   * {@link ChargeTokenAuthenticationRequired} answer once the payer is back. A
+   * failed authentication throws {@link GetpayinApiError} with status 422. The
+   * call carries no idempotency key and the SDK does not retry it.
+   */
+  async completeAuthentication(
+    params: CompleteAuthenticationParams,
+    overrides?: Pick<RequestOverrides, 'signal'>,
+  ): Promise<ChargeTokenResult> {
+    const data = await this.send<RawTokenCharge, CompleteAuthenticationParams>(
+      CARD_AUTHENTICATION_COMPLETE,
+      params,
+      overrides,
+    );
+
+    return toChargeResult(data);
   }
 
   /** Revoke a vaulted card token (`POST /api/v2/integration/tokens/revoke`). Idempotent. */
@@ -119,5 +258,94 @@ export class Cards {
       idempotencyKey: overrides?.idempotencyKey,
       signal: overrides?.signal,
     });
+  }
+}
+
+function toChargeResult(data: RawTokenCharge): ChargeTokenResult {
+  return {
+    requiresAuthentication: false,
+    invoiceId: data.invoice_id,
+    invoiceNumber: data.invoice_number,
+    amount: data.amount,
+    currency: data.currency,
+    paidStatus: data.paid_status,
+    cardToken: data.card_token,
+  };
+}
+
+function toAuthenticationRequired(
+  answer: RawAuthenticationRequired,
+): ChargeTokenAuthenticationRequired {
+  const data = answer.data;
+
+  if (data === undefined) {
+    throw new GetpayinApiError('The authentication step came back without its details.', {
+      status: 202,
+      raw: answer,
+    });
+  }
+
+  return {
+    requiresAuthentication: true,
+    invoiceId: data.invoice_id,
+    cardToken: data.card_token,
+    stepUpUrl: data.step_up_url,
+    accessToken: data.access_token,
+    authenticationTransactionId: data.authentication_transaction_id,
+    message: answer.message ?? null,
+  };
+}
+
+function isBlank(value: unknown): boolean {
+  return (
+    value === undefined || value === null || (typeof value === 'string' && serverTrim(value) === '')
+  );
+}
+
+function refuse(message: string, field: string): never {
+  throw new GetpayinValidationError(message, field);
+}
+
+/**
+ * Refuse a charge the server would answer with a 422, naming the SDK field that is
+ * wrong: the price, product and currency a charge needs without `items` and
+ * refuses with them, the two 3-D Secure fields that go together, and a security
+ * code that is not 3 or 4 digits (the message never repeats the code).
+ */
+function assertChargeParams(params: ChargeTokenParams): void {
+  if (params.items !== undefined && params.items !== null) {
+    for (const field of ['price', 'product'] as const) {
+      if (params[field] !== undefined && params[field] !== null) {
+        refuse(`Do not send \`${field}\` together with \`items\`.`, field);
+      }
+    }
+  } else {
+    for (const field of ['currency', 'price', 'product'] as const) {
+      if (isBlank(params[field])) {
+        refuse(`\`${field}\` is required unless you pass \`items\`.`, field);
+      }
+    }
+  }
+
+  if (isBlank(params.authenticationReturnUrl) !== isBlank(params.authenticationReferenceId)) {
+    refuse(
+      '`authenticationReturnUrl` and `authenticationReferenceId` go together. Call `cards.setupAuthentication` first for the reference id.',
+      isBlank(params.authenticationReferenceId)
+        ? 'authenticationReferenceId'
+        : 'authenticationReturnUrl',
+    );
+  }
+
+  const challenge = params.authenticationChallenge;
+
+  if (challenge !== undefined && challenge !== 'preference' && challenge !== 'mandate') {
+    refuse(
+      "`authenticationChallenge` must be 'preference' or 'mandate'.",
+      'authenticationChallenge',
+    );
+  }
+
+  if (!isBlank(params.cvv) && !/^\d{3,4}$/.test(serverTrim(String(params.cvv)))) {
+    refuse('`cvv` must be 3 or 4 digits.', 'cvv');
   }
 }

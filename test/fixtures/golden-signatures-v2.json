@@ -680,6 +680,276 @@
             "signed_text_v2": "request:integration.v2.tokens.charge\naddress=10 King St\ncanada_state=ON\ncard_token=tok_abc\ncity=Toronto\ncountry=CA\ncurrency=USD\nfirst_name=Marie\ninitiator=merchant\nlast_name=Tremblay\npostal_code=M5H 2N2\nprice=100\nproduct=Rebill"
         },
         {
+            "name": "tokens.charge with every device and 3-D Secure field in the United States",
+            "spec": "CARD_CHARGE",
+            "operation": "integration.v2.tokens.charge",
+            "sdkInput": {
+                "cardToken": "tok_abc",
+                "initiator": "customer",
+                "firstName": "Sam",
+                "lastName": "Smith",
+                "email": "sam@example.com",
+                "currency": "USD",
+                "price": "100.50",
+                "product": "Widget",
+                "referenceNumber": "ref-9",
+                "country": "us",
+                "address": "5 Ave",
+                "city": "NYC",
+                "usState": "NY",
+                "postalCode": "10001",
+                "cvv": "123",
+                "customerIp": "203.0.113.7",
+                "userAgent": "Mozilla/5.0 (X11)",
+                "deviceFingerprintId": "fp-1",
+                "authenticationReturnUrl": "https://shop.example.com/3ds/return",
+                "authenticationChallenge": "mandate",
+                "authenticationReferenceId": "ref_9f2c"
+            },
+            "body": {
+                "card_token": "tok_abc",
+                "initiator": "customer",
+                "first_name": "Sam",
+                "last_name": "Smith",
+                "email": "sam@example.com",
+                "currency": "USD",
+                "price": "100.50",
+                "product": "Widget",
+                "reference_number": "ref-9",
+                "country": "US",
+                "address": "5 Ave",
+                "city": "NYC",
+                "us_state": "NY",
+                "postal_code": "10001",
+                "cvv": "123",
+                "customer_ip": "203.0.113.7",
+                "user_agent": "Mozilla/5.0 (X11)",
+                "device_fingerprint_id": "fp-1",
+                "authentication_return_url": "https://shop.example.com/3ds/return",
+                "authentication_challenge": "mandate",
+                "authentication_reference_id": "ref_9f2c"
+            },
+            "signature": "XV4wG93fK+Peo31OwJB0DsYHGkQn6ML5w4paPPWE3y0=",
+            "signature_v2": "L+QaunibvovaRC9sZWNdIY8NtQ4ztz4d1dRHD5zSeQw=",
+            "signed_text_v2": "request:integration.v2.tokens.charge\naddress=5 Ave\nauthentication_challenge=mandate\nauthentication_reference_id=ref_9f2c\nauthentication_return_url=https://shop.example.com/3ds/return\ncard_token=tok_abc\ncity=NYC\ncountry=US\ncurrency=USD\ncustomer_ip=203.0.113.7\ncvv=123\ndevice_fingerprint_id=fp-1\nemail=sam@example.com\nfirst_name=Sam\ninitiator=customer\nlast_name=Smith\npostal_code=10001\nprice=100.50\nproduct=Widget\nreference_number=ref-9\nus_state=NY\nuser_agent=Mozilla/5.0 (X11)"
+        },
+        {
+            "name": "tokens.charge with only the token, the initiator and twelve items",
+            "spec": "CARD_CHARGE",
+            "operation": "integration.v2.tokens.charge",
+            "sdkInput": {
+                "cardToken": "tok_abc",
+                "initiator": "merchant",
+                "items": [
+                    {
+                        "productId": "prod0",
+                        "quantity": 1
+                    },
+                    {
+                        "productId": "prod1",
+                        "quantity": 2
+                    },
+                    {
+                        "productId": "prod2",
+                        "quantity": 3
+                    },
+                    {
+                        "productId": "prod3",
+                        "quantity": 4
+                    },
+                    {
+                        "productId": "prod4",
+                        "quantity": 5
+                    },
+                    {
+                        "productId": "prod5",
+                        "quantity": 6
+                    },
+                    {
+                        "productId": "prod6",
+                        "quantity": 7
+                    },
+                    {
+                        "productId": "prod7",
+                        "quantity": 8
+                    },
+                    {
+                        "productId": "prod8",
+                        "quantity": 9
+                    },
+                    {
+                        "productId": "prod9",
+                        "quantity": 10
+                    },
+                    {
+                        "productId": "prod10",
+                        "quantity": 11
+                    },
+                    {
+                        "productId": "prod11",
+                        "quantity": 12
+                    }
+                ]
+            },
+            "body": {
+                "card_token": "tok_abc",
+                "initiator": "merchant",
+                "items": [
+                    {
+                        "product_id": "prod0",
+                        "quantity": 1
+                    },
+                    {
+                        "product_id": "prod1",
+                        "quantity": 2
+                    },
+                    {
+                        "product_id": "prod2",
+                        "quantity": 3
+                    },
+                    {
+                        "product_id": "prod3",
+                        "quantity": 4
+                    },
+                    {
+                        "product_id": "prod4",
+                        "quantity": 5
+                    },
+                    {
+                        "product_id": "prod5",
+                        "quantity": 6
+                    },
+                    {
+                        "product_id": "prod6",
+                        "quantity": 7
+                    },
+                    {
+                        "product_id": "prod7",
+                        "quantity": 8
+                    },
+                    {
+                        "product_id": "prod8",
+                        "quantity": 9
+                    },
+                    {
+                        "product_id": "prod9",
+                        "quantity": 10
+                    },
+                    {
+                        "product_id": "prod10",
+                        "quantity": 11
+                    },
+                    {
+                        "product_id": "prod11",
+                        "quantity": 12
+                    }
+                ]
+            },
+            "signature": "TLwo9v4BXgBvwmedGozQNdA86Lk8LkuBMVApH85bsGA=",
+            "signature_v2": "UggoSZk5PoG6PWVYtOt+IkipVZWbEIgBtkifQT2o1TY=",
+            "signed_text_v2": "request:integration.v2.tokens.charge\ncard_token=tok_abc\ninitiator=merchant\nitems.0.product_id=prod0\nitems.0.quantity=1\nitems.1.product_id=prod1\nitems.1.quantity=2\nitems.10.product_id=prod10\nitems.10.quantity=11\nitems.11.product_id=prod11\nitems.11.quantity=12\nitems.2.product_id=prod2\nitems.2.quantity=3\nitems.3.product_id=prod3\nitems.3.quantity=4\nitems.4.product_id=prod4\nitems.4.quantity=5\nitems.5.product_id=prod5\nitems.5.quantity=6\nitems.6.product_id=prod6\nitems.6.quantity=7\nitems.7.product_id=prod7\nitems.7.quantity=8\nitems.8.product_id=prod8\nitems.8.quantity=9\nitems.9.product_id=prod9\nitems.9.quantity=10"
+        },
+        {
+            "name": "tokens.charge with items after the Canadian block and 3-D Secure",
+            "spec": "CARD_CHARGE",
+            "operation": "integration.v2.tokens.charge",
+            "sdkInput": {
+                "cardToken": "tok_abc",
+                "initiator": "customer",
+                "currency": "CAD",
+                "country": "CA",
+                "address": "10 King St",
+                "city": "Toronto",
+                "canadaState": "ON",
+                "postalCode": "M5H 2N2",
+                "authenticationReturnUrl": "https://shop.example.com/3ds/return",
+                "authenticationReferenceId": "ref_1",
+                "items": [
+                    {
+                        "productId": "prod0",
+                        "quantity": 1
+                    },
+                    {
+                        "productId": "prod1",
+                        "quantity": 2
+                    }
+                ]
+            },
+            "body": {
+                "card_token": "tok_abc",
+                "initiator": "customer",
+                "currency": "CAD",
+                "country": "CA",
+                "address": "10 King St",
+                "city": "Toronto",
+                "canada_state": "ON",
+                "postal_code": "M5H 2N2",
+                "authentication_return_url": "https://shop.example.com/3ds/return",
+                "authentication_reference_id": "ref_1",
+                "items": [
+                    {
+                        "product_id": "prod0",
+                        "quantity": 1
+                    },
+                    {
+                        "product_id": "prod1",
+                        "quantity": 2
+                    }
+                ]
+            },
+            "signature": "st8Di8xxIQDaSdDGuSDVG3RWy+7NUgR9J+AB0OK7peQ=",
+            "signature_v2": "GAwf33fOqRHaRgQ3+PVPl5VQvtgWh442pt9UxxygBCc=",
+            "signed_text_v2": "request:integration.v2.tokens.charge\naddress=10 King St\nauthentication_reference_id=ref_1\nauthentication_return_url=https://shop.example.com/3ds/return\ncanada_state=ON\ncard_token=tok_abc\ncity=Toronto\ncountry=CA\ncurrency=CAD\ninitiator=customer\nitems.0.product_id=prod0\nitems.0.quantity=1\nitems.1.product_id=prod1\nitems.1.quantity=2\npostal_code=M5H 2N2"
+        },
+        {
+            "name": "tokens.authentication.setup with a reference",
+            "spec": "CARD_AUTHENTICATION_SETUP",
+            "operation": "integration.v2.tokens.authentication.setup",
+            "sdkInput": {
+                "cardToken": "tok_abc",
+                "reference": " order-77 "
+            },
+            "body": {
+                "card_token": "tok_abc",
+                "reference": "order-77"
+            },
+            "signature": "xuOuwWL3fECjiOzxPTIOl/9gRIP6ZoSh9RzxDJG7gmw=",
+            "signature_v2": "BemHyy4c4RGu/4onpkGmruQHMmsbdPvCLliWx2dQiSg=",
+            "signed_text_v2": "request:integration.v2.tokens.authentication.setup\ncard_token=tok_abc\nreference=order-77"
+        },
+        {
+            "name": "tokens.authentication.setup with only the token",
+            "spec": "CARD_AUTHENTICATION_SETUP",
+            "operation": "integration.v2.tokens.authentication.setup",
+            "sdkInput": {
+                "cardToken": "tok_abc"
+            },
+            "body": {
+                "card_token": "tok_abc"
+            },
+            "signature": "Xxy7MkKkqhLfgMECJ2Qw9KiAVFbR8I3iJpNdkEu5BPY=",
+            "signature_v2": "SS7+EYAOX2pf7R2QmFHAZUMJAcpoky1mHDHzmrEIOKY=",
+            "signed_text_v2": "request:integration.v2.tokens.authentication.setup\ncard_token=tok_abc"
+        },
+        {
+            "name": "tokens.authentication.complete",
+            "spec": "CARD_AUTHENTICATION_COMPLETE",
+            "operation": "integration.v2.tokens.authentication.complete",
+            "sdkInput": {
+                "cardToken": "tok_abc",
+                "invoiceId": 4512,
+                "authenticationTransactionId": "txn_8841"
+            },
+            "body": {
+                "card_token": "tok_abc",
+                "invoice_id": "4512",
+                "authentication_transaction_id": "txn_8841"
+            },
+            "signature": "Fr+D5RFVTNqs6B/wBlowUA9legDtYhuMR9K12E5rk1E=",
+            "signature_v2": "Ps4EXwuQjL6/z8jECiBKEXt3iQl5BQ81YNXUW9Wadd4=",
+            "signed_text_v2": "request:integration.v2.tokens.authentication.complete\nauthentication_transaction_id=txn_8841\ncard_token=tok_abc\ninvoice_id=4512"
+        },
+        {
             "name": "tokens.revoke",
             "spec": "CARD_REVOKE",
             "operation": "integration.v2.tokens.revoke",

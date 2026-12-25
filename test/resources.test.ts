@@ -315,6 +315,7 @@ describe('cards', () => {
       ),
     );
     expect(result).toEqual({
+      requiresAuthentication: false,
       invoiceId: 11,
       invoiceNumber: 'INV-11',
       amount: 100,

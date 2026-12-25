@@ -23,6 +23,9 @@ import { VERSION } from './version';
  *   POSTs that are pure reads (check-status) so they can be retried.
  * - `envelope` — resolve with the whole success envelope instead of its `data`,
  *   for answers that carry more beside it (a list's `meta`).
+ * - `acceptStatuses` — HTTP statuses, other than 2xx, whose body is an answer and
+ *   not an error: it resolves with the whole body, unparsed into `data`. A charge
+ *   that waits for the payer to authenticate answers 202 with `success: false`.
  */
 export interface RequestOptions {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
@@ -33,6 +36,7 @@ export interface RequestOptions {
   signal?: AbortSignal;
   replaySafe?: boolean;
   envelope?: boolean;
+  acceptStatuses?: readonly number[];
 }
 
 const RETRY_MAX_DELAY_MS = 8_000;
@@ -226,6 +230,14 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
 
   const rawText = await response.text().catch(() => '');
   const parsed = safeJsonParse(rawText);
+
+  if (
+    options.acceptStatuses?.includes(response.status) === true &&
+    parsed !== null &&
+    typeof parsed === 'object'
+  ) {
+    return parsed as T;
+  }
 
   if (!response.ok || isFailureEnvelope(parsed)) {
     throw toApiError(
