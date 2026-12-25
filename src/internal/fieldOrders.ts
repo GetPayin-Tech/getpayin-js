@@ -63,6 +63,10 @@ export interface FieldSpec<P> {
  * `countryStateBlock`, which appends the per-country state fields
  * (us_state/canada_state + postal_code) right after the field named by
  * `countryStateAfter` (a wire name), or after the last field when none is named.
+ * `idempotent` marks an endpoint that honors the `Idempotency-Key` header. Only
+ * on those does a key make a request safe to retry, and only those are sent the
+ * key: the server ignores it on settle, void and reverse, so a replay of one of
+ * those after a lost answer could act twice.
  */
 export interface EndpointSpec<P> {
   method: 'POST';
@@ -71,10 +75,12 @@ export interface EndpointSpec<P> {
   fields: FieldSpec<P>[];
   countryStateBlock?: boolean;
   countryStateAfter?: string;
+  idempotent?: boolean;
 }
 
 export const INVOICE_CREATE: EndpointSpec<CreateInvoiceParams> = {
   method: 'POST',
+  idempotent: true,
   path: '/api/v2/integration/init',
   operation: 'integration.v2.init',
   fields: [
@@ -116,6 +122,7 @@ export const PAYMENT_VOID: EndpointSpec<InvoiceRef> = {
 
 export const PAYMENT_REFUND: EndpointSpec<AmountParams> = {
   method: 'POST',
+  idempotent: true,
   path: '/api/integration/refund',
   operation: 'integration.refund',
   fields: [INVOICE_ID_FIELD, { sdk: 'amount', wire: 'amount' }],
@@ -144,6 +151,7 @@ export const PAYMENT_CHECK_STATUS: EndpointSpec<InvoiceRef> = {
 
 export const VCC_CHARGE: EndpointSpec<VccChargeParams> = {
   method: 'POST',
+  idempotent: true,
   path: '/api/v2/integration/vcc/charge',
   operation: 'integration.v2.vcc.charge',
   countryStateBlock: true,
@@ -259,6 +267,7 @@ export const CARD_REVOKE: EndpointSpec<RevokeTokenParams> = {
 
 export const RECURRING_CREATE: EndpointSpec<CreateRecurringParams> = {
   method: 'POST',
+  idempotent: true,
   path: '/api/v2/integration/recurring/init',
   operation: 'integration.v2.recurring.init',
   fields: [

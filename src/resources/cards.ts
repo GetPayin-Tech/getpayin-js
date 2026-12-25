@@ -255,7 +255,7 @@ export class Cards {
       method: 'POST',
       path: spec.path,
       body,
-      idempotencyKey: overrides?.idempotencyKey,
+      idempotencyKey: spec.idempotent === true ? overrides?.idempotencyKey : undefined,
       signal: overrides?.signal,
     });
   }

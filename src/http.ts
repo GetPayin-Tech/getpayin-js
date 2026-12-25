@@ -59,7 +59,9 @@ export const USER_AGENT = `getpayin-js/${VERSION}${RUNTIME_SUFFIX}`;
  * exponential backoff and full jitter, honoring `Retry-After` when the server
  * sends it. A request is only ever replayed when doing so cannot double-charge:
  * GETs, requests carrying an `Idempotency-Key`, and calls explicitly flagged
- * `replaySafe`. A bare `vcc.charge` or `cards.charge` is NEVER retried.
+ * `replaySafe`. A bare `vcc.charge` or `cards.charge` is NEVER retried. The
+ * resources pass a key only to endpoints that honor it; settle, void and
+ * reverse never carry one, so they are never replayed.
  */
 export async function execute<T>(config: ResolvedConfig, options: RequestOptions): Promise<T> {
   assertIdempotencyKey(options.idempotencyKey);

@@ -17,6 +17,8 @@ import type {
   RequestOverrides,
 } from '../types';
 
+type SignalOverride = Pick<RequestOverrides, 'signal'>;
+
 interface RawPayment {
   invoice_id: number;
   paid_status: string;
@@ -30,8 +32,11 @@ interface RawRefund extends RawPayment {
 export class Payments {
   constructor(private readonly config: ResolvedConfig) {}
 
-  /** Void a paid invoice (`POST /api/integration/void`). */
-  async void(params: InvoiceRef, overrides?: RequestOverrides): Promise<PaymentResult> {
+  /**
+   * Void a paid invoice (`POST /api/integration/void`). Never retried: the API
+   * does not read an `Idempotency-Key` here, so a replay could act twice.
+   */
+  async void(params: InvoiceRef, overrides?: SignalOverride): Promise<PaymentResult> {
     return this.mapPayment(
       await this.send<RawPayment, InvoiceRef>(PAYMENT_VOID, params, overrides),
     );
@@ -39,7 +44,8 @@ export class Payments {
 
   /**
    * Refund a paid invoice, full or partial (`POST /api/integration/refund`).
-   * Pass `idempotencyKey` to make retries safe.
+   * Pass `idempotencyKey` to make retries safe: the API honors it here, and the
+   * same key with different terms is refused with 409.
    */
   async refund(params: AmountParams, overrides?: RequestOverrides): Promise<RefundResult> {
     const data = await this.send<RawRefund, AmountParams>(PAYMENT_REFUND, params, overrides);
@@ -47,17 +53,25 @@ export class Payments {
     return { ...this.mapPayment(data), refundAmount: data.refund_amount ?? null };
   }
 
-  /** Capture an authorized invoice (`POST /api/integration/settle`). */
-  async settle(params: AmountParams, overrides?: RequestOverrides): Promise<PaymentResult> {
+  /**
+   * Capture an authorized invoice (`POST /api/integration/settle`). Never
+   * retried: the API does not read an `Idempotency-Key` here, so a replay after
+   * a lost answer could capture twice. If the answer is lost, call
+   * {@link Payments.checkStatus} before you capture again.
+   */
+  async settle(params: AmountParams, overrides?: SignalOverride): Promise<PaymentResult> {
     return this.mapPayment(
       await this.send<RawPayment, AmountParams>(PAYMENT_SETTLE, params, overrides),
     );
   }
 
-  /** Reverse an authorization hold (`POST /api/integration/reverse-authorization`). */
+  /**
+   * Reverse an authorization hold (`POST /api/integration/reverse-authorization`).
+   * Never retried: the API does not read an `Idempotency-Key` here.
+   */
   async reverseAuthorization(
     params: InvoiceRef,
-    overrides?: RequestOverrides,
+    overrides?: SignalOverride,
   ): Promise<PaymentResult> {
     return this.mapPayment(
       await this.send<RawPayment, InvoiceRef>(PAYMENT_REVERSE_AUTHORIZATION, params, overrides),
@@ -89,7 +103,7 @@ export class Payments {
       method: 'POST',
       path: spec.path,
       body,
-      idempotencyKey: overrides?.idempotencyKey,
+      idempotencyKey: spec.idempotent === true ? overrides?.idempotencyKey : undefined,
       signal: overrides?.signal,
       replaySafe: transport?.replaySafe,
     });
