@@ -5,12 +5,16 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.0] - 2026-12-25
 
 ### Breaking
 
 - `cards.tokenize` is removed, with `TokenizeCardParams` and `TokenizeCardResult`. It posted a card number to `tokens/card`, an endpoint that no longer exists, so every call failed. Use `cards.createTokenization`, which opens a hosted tokenization: the payer enters the card on the hosted page, so no card data reaches your server.
 - `WebhookEvent.event` is `undefined` when only the version 1 signature vouched for the payload, because version 1 does not cover the event name. The name the payload claims is on `unverifiedEvent`. At version 1 only `success`, `invoiceId`, `invoiceStatus` and `message` are exposed as verified; the rest stay on `raw`. Read `signatureVersion` to tell the two apart, and pass `requireSignatureV2: true` to refuse version 1 altogether.
+- A charge the issuer holds for the payer to authenticate (HTTP 202) used to be thrown as a `GetpayinApiError`. `cards.charge` now returns it as `ChargeTokenAuthenticationRequired`, and `ChargeTokenResult` has a new `requiresAuthentication: false` so the two can be told apart. A call that sends no 3-D Secure fields is still typed as `ChargeTokenResult`; the new member is only present at runtime. Code that builds a `ChargeTokenResult` by hand needs the new field.
+- `CreateInvoiceParams`, `ChargeTokenParams` and `VccChargeParams` are now union types, so that `customerId` and `items` change which fields are required. They are no longer interfaces: a type that `extends` one must use an intersection instead.
+- `ChargeTokenParams` no longer extends `BillingAddress`: `firstName`, `lastName`, `country`, `address` and `city` are optional, as they are on the server.
+- `invoices.create`, `cards.charge` and `vcc.charge` now throw `GetpayinValidationError` before sending when a field the server requires is missing (the payer fields without `customerId`, the order or price fields without `items`) or one it refuses is present with `items`. They used to send the call and fail with a 422.
 
 ### Fixed
 
@@ -18,6 +22,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - The version 1 webhook check now holds `success`, `invoice_id`, `invoice_status` and `message` to the shapes the server really sends.
 - A webhook for an invoice created with an `externalReference` signs `external_reference` after `message` on version 1 even when it carries no subscription or card block. Verification of such a webhook used to fail.
 - Text values are trimmed before they are signed and sent, the way the server trims them (white space and invisible characters such as a no-break space, zero-width space, byte order mark and the left-to-right and right-to-left marks), except `returnState`. A value with such a character at either end used to fail verification.
+- The documentation said that keeping a card with hosted card fields (`tokenize: true` with `mode: 'fields'`) is refused with 422. It is allowed when you pass `tokenizationConsentText`, and the SDK now says so and checks for it.
 - A blank idempotency key is no longer treated as a key: it is not sent and does not make a request retryable.
 - The `RequestOverrides` and README text on idempotency now describes what the server does: a payment with a reused key returns the first payment or is refused with 422 depending on the integration, a refund or recurring request is refused with 409.
 
@@ -31,6 +36,14 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - `requireSignatureV2` on `webhooks.verify` and `returnLinks.verify`.
 - `GetpayinNotFoundError` (404), `GetpayinConflictError` (409) and `GetpayinIdempotencyKeyError` (422 under `idempotency_key`), all still `GetpayinApiError`, with the server's message. `isNotFound` and `isIdempotencyKeyRejected` on `GetpayinApiError`.
 - An idempotency key longer than 64 characters is refused with `GetpayinValidationError` before anything is sent.
+- `products` and `customers`: `list`, `create`, `retrieve`, `update`, `delete`, and the statistics calls `stats`, `retrieveStats` and `top`, with typed requests and responses (including the list `meta`, money per currency in minor units and the series). They are signed with version 2 only. GET and DELETE carry the token and signature in the query string, percent-encoded; POST and PATCH carry them in the JSON body. `price` is an integer in minor units, `images` sign one line per URL by position and an empty list signs as an empty line. 404 throws `GetpayinNotFoundError`, a delete of a record in use throws `GetpayinConflictError`, and a rejected field is a 422 `GetpayinApiError`. A blank id is refused before it can address the whole collection.
+- `products.create` and `customers.create` accept an `idempotencyKey`. When you pass none, the SDK makes one for the call and sends the same key on every retry after a timeout or a 5xx, so a create is retried without making a second record. A reused key with a different request throws `GetpayinIdempotencyKeyError`.
+- `customerId` on `invoices.create`: `firstName`, `lastName` and `email` become optional, and stay required without it. A blank value is not sent and not signed. In version 1 it signs last, after `orderDetails`.
+- `items` (1 to 50 saved products, each with a whole `quantity` from 1 to 10000) on `invoices.create`, `cards.charge` and `vcc.charge`. They replace `orderTitle`, `orderAmount` and `currency` (or `price`, `product` and `currency`, or `price` and `product`), and sign after every other field in both signature versions, one product id and one quantity per entry.
+- `installmentsEnabled`, `installments` and `tokenizationConsentText` on `invoices.create` (unsigned), checked against the server's rules, and `externalReference` on the result.
+- `cards.charge` signs and sends `cvv`, `customerIp`, `userAgent`, `deviceFingerprintId`, `authenticationReturnUrl`, `authenticationChallenge` and `authenticationReferenceId`, in the server's order.
+- `cards.setupAuthentication` and `cards.completeAuthentication`, the first and last steps of a 3-D Secure charge, and `ChargeTokenAuthenticationRequired`, the typed result of a charge that waits for the payer (HTTP 202), which is returned and no longer thrown.
+- `recurring.payEarly(mandateId, intent)` opens a checkout for the next installment or for everything still due. Only the mandate id is signed.
 
 ## [0.5.0] - 2026-11-18
 

@@ -9,11 +9,12 @@ integration API. It wraps every integration endpoint with an idiomatic, typed
 API and computes the order-sensitive HMAC-SHA256 signatures for you, so you
 never have to build them by hand.
 
-- Checkouts (`invoices.create`)
+- Checkouts (`invoices.create`), for a payer, a saved customer, or saved products
 - Payment operations (`payments.void` / `refund` / `settle` / `reverseAuthorization` / `checkStatus`)
 - Server-to-server card charges (`vcc.charge`)
-- Hosted card tokenization and stored-card charges (`cards.createTokenization` / `charge` / `revoke`)
-- Recurring mandates (`recurring.create` / `status` / `cancel` / `pause` / `resume`)
+- Hosted card tokenization, stored-card charges and 3-D Secure (`cards.createTokenization` / `charge` / `setupAuthentication` / `completeAuthentication` / `revoke`)
+- Your saved products and customers, with their sales statistics (`products.*`, `customers.*`)
+- Recurring mandates (`recurring.create` / `status` / `cancel` / `pause` / `resume` / `payEarly`)
 - Webhook signature verification (`webhooks.verify`)
 - Return link verification for the browser redirect and the app return link (`returnLinks.verify`)
 
@@ -121,6 +122,46 @@ await getpayin.invoices.create({
 });
 ```
 
+### Charging a saved customer or saved products
+
+Save a customer with [`customers.create`](#customers) and pass its `id` as
+`customerId`: `firstName`, `lastName` and `email` are then optional, and the
+payment is that customer's. Without a `customerId` all three are required, and the
+SDK throws `GetpayinValidationError` naming the one that is missing. A blank
+`customerId` counts as not sent.
+
+Save products with [`products.create`](#products) and pass them as `items`
+instead of `orderTitle`, `orderAmount` and `currency`:
+
+```ts
+const checkout = await getpayin.invoices.create({
+  customerId: customer.id,
+  items: [
+    { productId: beans.id, quantity: 2 },
+    { productId: grinder.id, quantity: 1 },
+  ],
+  redirectionUrl: 'https://shop.example.com/return',
+});
+```
+
+`items` takes 1 to 50 entries, each a product `id` and a whole `quantity` from 1
+to 10000. The amount is the sum of price times quantity in the products' minor
+units, never rounded, and the checkout title is built from the product names.
+Every product must be priced in one currency. `currency` is optional with
+`items`; when you send it, it must be that currency. `orderTitle` and
+`orderAmount` are refused with `items`. The same `items` work on `cards.charge`
+(in place of `price`, `product` and `currency`) and on `vcc.charge` (in place of
+`price` and `product`, with `currencyId` optional).
+
+A call that does not use `customerId` or `items` sends exactly the body and
+signatures it always sent.
+
+`invoices.create` also takes `tokenizationConsentText` (required to keep the card
+when `mode` is `'fields'`: the exact wording the payer agreed to),
+`installmentsEnabled` with `installments` (2 to 24) to offer installments, and
+returns `externalReference`, `tokenizationId` and the `fields` block when they
+apply. None of them is signed.
+
 ## Payment operations
 
 ```ts
@@ -181,18 +222,19 @@ Then charge the saved card, and revoke it when you are done with it:
 await getpayin.cards.charge({
   cardToken: 'CRD-9a07', // from the card_token.created webhook
   initiator: 'merchant',
-  firstName: 'Jane',
-  lastName: 'Doe',
   currency: 'USD',
   price: '100.00',
   product: 'Monthly rebill',
-  country: 'EG',
-  address: '1 Main St',
-  city: 'Cairo',
 });
 
 await getpayin.cards.revoke({ cardToken: 'CRD-9a07' });
 ```
+
+The cardholder name and the billing address are optional: left out, the charge
+uses the customer stored with the card. If you send a `country`, a `US` or `CA`
+address still needs its state fields (below). When the payer is present, pass
+`cvv` (3 or 4 digits, sent for this one charge and never stored) and what you
+know of their device: `customerIp`, `userAgent` and `deviceFingerprintId`.
 
 For `US` and `CA` billing addresses, also pass the state fields the API
 requires: `usState` + `postalCode` (US) or `canadaState` + `postalCode` (CA).
@@ -200,6 +242,56 @@ The issuer checks both against the card, so the SDK throws
 `GetpayinValidationError` — naming the missing field — rather than send a
 charge it cannot verify. `country` is matched without regard to case and is
 upper-cased before signing, so `us` and `US` are the same country.
+
+### 3-D Secure on a stored card
+
+Ask for 3-D Secure when the payer is present. Four steps:
+
+```ts
+// 1. Profile the payer's device. Nothing is charged.
+const setup = await getpayin.cards.setupAuthentication({ cardToken: 'CRD-9a07' });
+// In the payer's browser: load setup.deviceDataCollectionUrl with setup.accessToken.
+
+// 2. Charge, passing the reference id and where the issuer returns the payer.
+const charge = await getpayin.cards.charge({
+  cardToken: 'CRD-9a07',
+  initiator: 'customer',
+  currency: 'USD',
+  price: '100.00',
+  product: 'Order #4120',
+  authenticationReferenceId: setup.referenceId,
+  authenticationReturnUrl: 'https://shop.example.com/3ds/return',
+  authenticationChallenge: 'preference', // or 'mandate'; optional
+});
+
+if (charge.requiresAuthentication) {
+  // 3. Nothing was charged and nothing was declined: the issuer wants the payer.
+  //    Post charge.accessToken to charge.stepUpUrl in the payer's browser.
+  //    When the payer comes back to your return URL:
+  const paid = await getpayin.cards.completeAuthentication({
+    cardToken: 'CRD-9a07',
+    invoiceId: charge.invoiceId,
+    authenticationTransactionId: charge.authenticationTransactionId,
+  });
+  // 4. paid.paidStatus
+} else {
+  // The issuer did not challenge: the card was charged.
+}
+```
+
+Call `setupAuthentication` first: `authenticationReferenceId` comes from it, and
+`authenticationReferenceId` and `authenticationReturnUrl` go together (the SDK
+throws `GetpayinValidationError` when only one is set). A charge that sends
+neither never asks for 3-D Secure, and its result is typed as a plain
+`ChargeTokenResult`.
+
+The issuer's answer is a result, not an error: a charge that waits for the payer
+resolves to `ChargeTokenAuthenticationRequired` (`requiresAuthentication: true`).
+A charge the issuer declines, or an authentication that fails, throws
+`GetpayinApiError` with status `422` and the gateway's reason in `message`; it
+carries no invoice id, and `error.raw.reason_code` has the code. `charge` is
+retried only when you pass an `idempotencyKey`; `completeAuthentication` is never
+retried.
 
 ### Card data and PCI
 
@@ -242,9 +334,10 @@ that ends without one raises `card_token.failed`. Correlate both to the order by
 `invoice_id`.
 
 Requires card saving to be enabled for your account, and the account to be
-on Cybersource Unified Checkout. The call is refused with `403` otherwise, and
-with `422` if combined with hosted card fields; no invoice is created when it is
-refused.
+on Cybersource Unified Checkout. The call is refused with `403` otherwise; no
+invoice is created when it is refused. With `mode: 'fields'` the payer ticks no
+box of ours, so pass `tokenizationConsentText`, the exact wording you showed them
+(the SDK throws `GetpayinValidationError` without it).
 
 ## Hosted card fields
 
@@ -342,6 +435,104 @@ A few things worth knowing:
 - Hosted fields need a **registered origin** on your integration and the feature
   enabled for your account.
 
+## Products
+
+Save the things you sell, then charge them by id with `items`. Every call is
+signed with the version 2 signature, which the SDK always sends.
+
+```ts
+const beans = await getpayin.products.create({
+  name: 'Coffee beans 1 kg',
+  price: 12345, // an integer in minor units: 123.45. Never a decimal.
+  currency: 'USD',
+  description: 'Whole beans',
+  unit: 'Box', // the name of one of your units, in any case
+  images: ['https://cdn.example.com/beans.png'], // up to 8 HTTPS URLs
+  externalReference: 'sku-1001', // your own id, unique among your products
+});
+
+const page = await getpayin.products.list({ page: 1, search: 'coffee' });
+// page.data: Product[], page.meta: { currentPage, lastPage, perPage, total }
+
+const one = await getpayin.products.retrieve(beans.id);
+await getpayin.products.update(beans.id, { price: 11900, description: '' }); // '' clears
+await getpayin.products.delete(beans.id);
+```
+
+A page holds 20 products, oldest first. `search` matches part of the name and
+`externalReference` matches exactly. `update` takes any of the create fields (at
+least one); a field left out keeps its value, an empty string clears
+`description`, `unit` or `externalReference`, and a list of `images` replaces the
+whole list (`images: []` clears it).
+
+Statistics, with `from` and `to` as `YYYY-MM-DD` strings or `Date`s (a `Date` is
+read as its UTC day), and `granularity` (`'day'`, `'week'` or `'month'`, which
+needs both days, at most 366 days apart) to add a `series`:
+
+```ts
+await getpayin.products.stats({ from: '2026-05-01', to: '2026-05-31', granularity: 'week' });
+// { range, products, added, series?: [{ periodStart, added }] }
+
+await getpayin.products.retrieveStats(beans.id, { from: '2026-05-01', to: '2026-05-31' });
+// { range, payRequests, quantitySold, revenue: [{ currency, amount }], firstSoldAt, lastSoldAt, series? }
+
+await getpayin.products.top({ limit: 5 }); // limit 1 to 10
+// { range, limit, products: [{ product, quantitySold, revenue }] }
+```
+
+Money is `[{ currency, amount }]` in minor units, one entry per currency, never
+summed across currencies. `quantitySold` can have decimals.
+
+Errors are typed: a product that is not yours or does not exist throws
+`GetpayinNotFoundError` (404); a delete while a pay request or estimate still
+uses the product throws `GetpayinConflictError` (409), and its `message` says
+why; a rejected field, or an `externalReference` another product already has,
+throws `GetpayinApiError` with status 422 and the field in `errors`.
+
+## Customers
+
+The same surface for the people who pay you.
+
+```ts
+const customer = await getpayin.customers.create({
+  firstName: 'John',
+  lastName: 'Doe', // names hold letters and spaces only
+  email: 'john.doe@example.com', // unique among your customers, deleted ones included
+  phone: '+201000000000',
+  currency: 'EGP', // defaults to your account currency
+  externalReference: 'crm-42',
+});
+
+await getpayin.customers.list({ search: 'john', externalReference: 'crm-42' });
+await getpayin.customers.retrieve(customer.id);
+await getpayin.customers.update(customer.id, { phone: '' });
+await getpayin.customers.delete(customer.id); // 409 while the customer has pay requests
+
+await getpayin.customers.stats({ from: '2026-01-01', to: '2026-12-31', granularity: 'month' });
+// { range, customers, added, paying, series?: [{ periodStart, added, paying }] }
+
+await getpayin.customers.retrieveStats(customer.id);
+// { range, paymentsCount, paid, refunded, lastPaymentAt, openPayRequests, series? }
+
+await getpayin.customers.top();
+// { range, limit, customers: [{ customer, paymentsCount, paid }] }
+```
+
+Pass `customer.id` as `customerId` to `invoices.create` to start a payment for
+the customer. The customer needs a first name, a last name and an email for that;
+add them with `customers.update` first, or `invoices.create` is refused with a
+422 under `customer_id`.
+
+### Creating safely
+
+`products.create` and `customers.create` take an `idempotencyKey`. The same key
+with the same request returns the first record, so a retry never makes a second
+one. A reused key with a different request is always refused with 422 under
+`idempotency_key` (`GetpayinIdempotencyKeyError`). If you pass no key, the SDK
+makes one for the call and sends the same key on every retry after a timeout or a
+5xx, so these two calls are retried safely without any work from you. Update and
+delete take no key and are not retried.
+
 ## Recurring mandates
 
 ```ts
@@ -367,6 +558,18 @@ await getpayin.recurring.resume(mandate.mandateId);
 await getpayin.recurring.cancel(mandate.mandateId);
 ```
 
+For an installment plan, let the payer pay early:
+
+```ts
+const early = await getpayin.recurring.payEarly(mandate.mandateId, 'next'); // or 'remaining'
+// Send the payer to early.checkoutUrl. early.amount is in minor units of early.currency.
+```
+
+`'next'` pays the next installment now and `'remaining'` pays everything still
+due. It is refused with `403` when installments are not enabled for your
+account, and with `422` when the plan cannot be paid early at this moment. The
+call carries no key and is not retried.
+
 ## Idempotency
 
 Retrying a write after a network error or timeout risks performing it twice. To
@@ -381,6 +584,7 @@ What a reused key does depends on the call:
 | ---------------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `invoices.create`, `vcc.charge`, `cards.charge` (payments) | the first payment, not charged again | **depends on the integration:** a newer integration refuses it with `422` under `idempotency_key`; an older one gets the first payment back anyway |
 | `payments.refund`, `recurring.create`                      | the first result                     | refused with `409`                                                                                                                                 |
+| `products.create`, `customers.create`                      | the first record                     | always refused with `422` under `idempotency_key`; the SDK makes a key when you pass none                                                          |
 
 Because an older integration quietly returns the first payment for a reused key,
 **send a new key for every new payment** whichever kind of integration you have.
@@ -497,7 +701,7 @@ Every failure is a subclass of `GetpayinError`:
 | `GetpayinNotFoundError`       | A `GetpayinApiError` for 404.                                                                                                                                                                                                                                                                                                                             |
 | `GetpayinConflictError`       | A `GetpayinApiError` for 409: a refund or recurring request reused with different terms, or a delete of something still in use.                                                                                                                                                                                                                           |
 | `GetpayinIdempotencyKeyError` | A `GetpayinApiError` for 422 under `idempotency_key`: the key was used for a different request. Send a new key.                                                                                                                                                                                                                                           |
-| `GetpayinValidationError`     | Thrown before sending when the parameters cannot make a valid call (a US or CA address without its state, an idempotency key over 64 characters). Carries `field`.                                                                                                                                                                                        |
+| `GetpayinValidationError`     | Thrown before sending when the parameters cannot make a valid call (a US or CA address without its state, an idempotency key over 64 characters, a missing payer field, bad `items`). Carries `field`.                                                                                                                                                    |
 | `GetpayinSignatureError`      | A webhook signature did not verify.                                                                                                                                                                                                                                                                                                                       |
 | `GetpayinConnectionError`     | Network failure or timeout (no HTTP response).                                                                                                                                                                                                                                                                                                            |
 
@@ -523,12 +727,14 @@ when present.
 
 **A request is only ever replayed when replaying it cannot double-charge:**
 
-| Replayed                                 | Not replayed                                                  |
-| ---------------------------------------- | ------------------------------------------------------------- |
-| All `GET`s (`recurring.status`)          | `vcc.charge`, `cards.charge`, `invoices.create` without a key |
-| Any call you pass an `idempotencyKey` to | `recurring.create` without a key                              |
-| `payments.checkStatus` (a pure read)     | `cards.createTokenization` (it takes no key)                  |
-|                                          | `recurring.cancel` / `pause` / `resume`                       |
+| Replayed                                                         | Not replayed                                                  |
+| ---------------------------------------------------------------- | ------------------------------------------------------------- |
+| All `GET`s (`recurring.status`, every product and customer read) | `vcc.charge`, `cards.charge`, `invoices.create` without a key |
+| Any call you pass an `idempotencyKey` to                         | `recurring.create` without a key                              |
+| `payments.checkStatus` (a pure read)                             | `cards.createTokenization` (it takes no key)                  |
+| `products.create`, `customers.create` (the SDK makes a key)      | `recurring.cancel` / `pause` / `resume` / `payEarly`          |
+|                                                                  | `cards.completeAuthentication`                                |
+|                                                                  | `products` and `customers` `update` and `delete`              |
 
 A key makes a retry safe because the server then returns the first result for the
 same request. For a payment, the retry sends the same request, so it is never a
@@ -568,6 +774,10 @@ catch (error) {
 Signatures are computed over the exact bytes sent on the wire. To avoid any
 floating-point ambiguity, **pass monetary amounts as strings** (e.g. `'10.50'`).
 Numbers are accepted and stringified, but strings give you full control.
+
+Product prices are the exception: `price` is an **integer in minor units**
+(`12345` is 123.45) and the SDK refuses anything else. Money in statistics and in
+`recurring.payEarly` is in minor units too.
 
 ## API reference
 
