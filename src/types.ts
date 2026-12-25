@@ -242,20 +242,41 @@ export interface RefundResult extends PaymentResult {
   refundAmount: number | null;
 }
 
-export interface VccChargeParams extends BillingAddress {
+/** The fields `vcc.charge` takes whichever way the amount is given. */
+export interface VccChargeBase extends BillingAddress {
   firstName: string;
   lastName: string;
   email?: string;
   phone?: string;
-  currencyId: Numeric;
-  price: Numeric;
-  product: string;
   referenceNumber?: string;
   cardNumber: string;
   cardExpiryMonth: Numeric;
   cardExpiryYear: Numeric;
   cardCvv?: string;
 }
+
+/** What is charged: a price and a product name, or saved products. */
+export type VccChargeAmount =
+  | {
+      items?: undefined;
+      currencyId: Numeric;
+      price: Numeric;
+      product: string;
+    }
+  | {
+      items: PaymentItem[];
+      currencyId?: Numeric;
+      price?: undefined;
+      product?: undefined;
+    };
+
+/**
+ * Parameters for `vcc.charge`. Pass `items`, 1 to 50 saved products with a
+ * quantity each, instead of `price` and `product`: the amount is the sum of price
+ * times quantity, the products' currency is used, and a `currencyId` you send
+ * must be that currency's id. As for any `vcc.charge`, no customer fees are added.
+ */
+export type VccChargeParams = VccChargeBase & VccChargeAmount;
 
 export interface VccChargeResult {
   invoiceId: number;

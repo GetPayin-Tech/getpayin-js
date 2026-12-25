@@ -164,6 +164,7 @@ export const VCC_CHARGE: EndpointSpec<VccChargeParams> = {
     { sdk: 'country', wire: 'country' },
     { sdk: 'address', wire: 'address' },
     { sdk: 'city', wire: 'city' },
+    { sdk: 'items', wire: 'items', items: true },
   ],
 };
 

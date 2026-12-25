@@ -31,6 +31,8 @@ export type {
   AmountParams,
   PaymentResult,
   RefundResult,
+  VccChargeBase,
+  VccChargeAmount,
   VccChargeParams,
   VccChargeResult,
   CreateTokenizationParams,

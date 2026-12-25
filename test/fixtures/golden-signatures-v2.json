@@ -644,6 +644,185 @@
             "signed_text_v2": "request:integration.v2.vcc.charge\naddress=5 Ave\ncard_cvv=123\ncard_expiry_month=12\ncard_expiry_year=2030\ncard_number=4111111111111111\ncity=NYC\ncountry=US\ncurrency_id=1\nemail=sam@example.com\nfirst_name=Sam\nlast_name=Smith\nphone=+15551234567\npostal_code=10001\nprice=100\nproduct=Widget\nreference_number=ref-1\nus_state=NY"
         },
         {
+            "name": "vcc.charge with twelve items after the United States block",
+            "spec": "VCC_CHARGE",
+            "operation": "integration.v2.vcc.charge",
+            "sdkInput": {
+                "firstName": "Sam",
+                "lastName": "Smith",
+                "cardNumber": "4111111111111111",
+                "cardExpiryMonth": "12",
+                "cardExpiryYear": "2030",
+                "country": "US",
+                "address": "5 Ave",
+                "city": "NYC",
+                "usState": "NY",
+                "postalCode": "10001",
+                "items": [
+                    {
+                        "productId": "prod0",
+                        "quantity": 1
+                    },
+                    {
+                        "productId": "prod1",
+                        "quantity": 2
+                    },
+                    {
+                        "productId": "prod2",
+                        "quantity": 3
+                    },
+                    {
+                        "productId": "prod3",
+                        "quantity": 4
+                    },
+                    {
+                        "productId": "prod4",
+                        "quantity": 5
+                    },
+                    {
+                        "productId": "prod5",
+                        "quantity": 6
+                    },
+                    {
+                        "productId": "prod6",
+                        "quantity": 7
+                    },
+                    {
+                        "productId": "prod7",
+                        "quantity": 8
+                    },
+                    {
+                        "productId": "prod8",
+                        "quantity": 9
+                    },
+                    {
+                        "productId": "prod9",
+                        "quantity": 10
+                    },
+                    {
+                        "productId": "prod10",
+                        "quantity": 11
+                    },
+                    {
+                        "productId": "prod11",
+                        "quantity": 12
+                    }
+                ]
+            },
+            "body": {
+                "first_name": "Sam",
+                "last_name": "Smith",
+                "card_number": "4111111111111111",
+                "card_expiry_month": "12",
+                "card_expiry_year": "2030",
+                "country": "US",
+                "address": "5 Ave",
+                "city": "NYC",
+                "us_state": "NY",
+                "postal_code": "10001",
+                "items": [
+                    {
+                        "product_id": "prod0",
+                        "quantity": 1
+                    },
+                    {
+                        "product_id": "prod1",
+                        "quantity": 2
+                    },
+                    {
+                        "product_id": "prod2",
+                        "quantity": 3
+                    },
+                    {
+                        "product_id": "prod3",
+                        "quantity": 4
+                    },
+                    {
+                        "product_id": "prod4",
+                        "quantity": 5
+                    },
+                    {
+                        "product_id": "prod5",
+                        "quantity": 6
+                    },
+                    {
+                        "product_id": "prod6",
+                        "quantity": 7
+                    },
+                    {
+                        "product_id": "prod7",
+                        "quantity": 8
+                    },
+                    {
+                        "product_id": "prod8",
+                        "quantity": 9
+                    },
+                    {
+                        "product_id": "prod9",
+                        "quantity": 10
+                    },
+                    {
+                        "product_id": "prod10",
+                        "quantity": 11
+                    },
+                    {
+                        "product_id": "prod11",
+                        "quantity": 12
+                    }
+                ]
+            },
+            "signature": "pC+KhSKT/XvjEA7Y6q8wUKlHIVvVNhGOXX9YvLytBS0=",
+            "signature_v2": "oOhn5kljsdFNDvnlgZvxBAThBT5FkNtbulU3LZ/CYVo=",
+            "signed_text_v2": "request:integration.v2.vcc.charge\naddress=5 Ave\ncard_expiry_month=12\ncard_expiry_year=2030\ncard_number=4111111111111111\ncity=NYC\ncountry=US\nfirst_name=Sam\nitems.0.product_id=prod0\nitems.0.quantity=1\nitems.1.product_id=prod1\nitems.1.quantity=2\nitems.10.product_id=prod10\nitems.10.quantity=11\nitems.11.product_id=prod11\nitems.11.quantity=12\nitems.2.product_id=prod2\nitems.2.quantity=3\nitems.3.product_id=prod3\nitems.3.quantity=4\nitems.4.product_id=prod4\nitems.4.quantity=5\nitems.5.product_id=prod5\nitems.5.quantity=6\nitems.6.product_id=prod6\nitems.6.quantity=7\nitems.7.product_id=prod7\nitems.7.quantity=8\nitems.8.product_id=prod8\nitems.8.quantity=9\nitems.9.product_id=prod9\nitems.9.quantity=10\nlast_name=Smith\npostal_code=10001\nus_state=NY"
+        },
+        {
+            "name": "vcc.charge with a currency_id and one item outside the United States",
+            "spec": "VCC_CHARGE",
+            "operation": "integration.v2.vcc.charge",
+            "sdkInput": {
+                "firstName": "Sam",
+                "lastName": "Smith",
+                "email": "sam@example.com",
+                "currencyId": 1,
+                "cardNumber": "4111111111111111",
+                "cardExpiryMonth": "12",
+                "cardExpiryYear": "2030",
+                "cardCvv": "123",
+                "country": "EG",
+                "address": "5 Nile St",
+                "city": "Cairo",
+                "usState": "ignored",
+                "items": [
+                    {
+                        "productId": "8c3f1e7a2b9d4",
+                        "quantity": 10000
+                    }
+                ]
+            },
+            "body": {
+                "first_name": "Sam",
+                "last_name": "Smith",
+                "email": "sam@example.com",
+                "currency_id": "1",
+                "card_number": "4111111111111111",
+                "card_expiry_month": "12",
+                "card_expiry_year": "2030",
+                "card_cvv": "123",
+                "country": "EG",
+                "address": "5 Nile St",
+                "city": "Cairo",
+                "items": [
+                    {
+                        "product_id": "8c3f1e7a2b9d4",
+                        "quantity": 10000
+                    }
+                ]
+            },
+            "signature": "owoLRCuarxqTClrFJsYz7w4qeWh9+7KN+horYDmudo8=",
+            "signature_v2": "3qPOj2Wm3T3ddgDyXKDHpagXUfcVh3UgXzwtOqv0lB4=",
+            "signed_text_v2": "request:integration.v2.vcc.charge\naddress=5 Nile St\ncard_cvv=123\ncard_expiry_month=12\ncard_expiry_year=2030\ncard_number=4111111111111111\ncity=Cairo\ncountry=EG\ncurrency_id=1\nemail=sam@example.com\nfirst_name=Sam\nitems.0.product_id=8c3f1e7a2b9d4\nitems.0.quantity=10000\nlast_name=Smith"
+        },
+        {
             "name": "tokens.charge in Canada",
             "spec": "CARD_CHARGE",
             "operation": "integration.v2.tokens.charge",
