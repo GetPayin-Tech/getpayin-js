@@ -239,3 +239,39 @@ describe('a 2xx answer with a list under data', () => {
     expect((error as GetpayinApiError).status).toBe(200);
   });
 });
+
+describe('a list read answered 2xx without a list and a meta object', () => {
+  const LISTS: ReadonlyArray<[string, Call]> = [
+    ['products.list', (c) => c.products.list()],
+    ['customers.list', (c) => c.customers.list()],
+  ];
+  const BAD_LISTS: ReadonlyArray<[string, string]> = [
+    ['an object under data', '{"success":true,"data":{"id":1},"meta":{"total":1}}'],
+    ['no meta', '{"success":true,"data":[]}'],
+    ['a list as meta', '{"success":true,"data":[],"meta":[1]}'],
+    ['null meta', '{"success":true,"data":[],"meta":null}'],
+  ];
+
+  describe.each(BAD_LISTS)('with %s', (_name, text) => {
+    it.each(LISTS)('%s throws a plain GetpayinApiError with the real status', async (_n, call) => {
+      const { getpayin, calls } = setup({ status: 200, text });
+
+      const error = await call(getpayin).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(GetpayinApiError);
+      expect(error).not.toBeInstanceOf(TypeError);
+      expect(error).not.toBeInstanceOf(GetpayinOutcomeUnknownError);
+      expect((error as GetpayinApiError).status).toBe(200);
+      expect(calls).toHaveLength(1);
+    });
+  });
+
+  it.each(LISTS)('%s still reads a list with its meta', async (_n, call) => {
+    const { getpayin } = setup({
+      status: 200,
+      text: '{"success":true,"data":[],"meta":{"current_page":1,"last_page":1,"per_page":15,"total":0}}',
+    });
+
+    await expect(call(getpayin)).resolves.toMatchObject({ data: [], meta: { total: 0 } });
+  });
+});

@@ -440,20 +440,20 @@ function isJsonObject(parsed: unknown): boolean {
 
 /**
  * Whether the body is a JSON object holding a `data` object. A list read
- * (`envelope`) holds a list under `data` instead.
+ * (`envelope`) holds a list under `data` and a `meta` object instead.
  */
 function hasData(parsed: unknown, kind: UnreadableKind, envelope: boolean): boolean {
   if (!isJsonObject(parsed)) {
     return false;
   }
 
-  const data = (parsed as Record<string, unknown>).data;
+  const answer = parsed as Record<string, unknown>;
 
-  if (kind === 'read' && envelope && Array.isArray(data)) {
-    return true;
+  if (kind === 'read' && envelope) {
+    return Array.isArray(answer.data) && isJsonObject(answer.meta);
   }
 
-  return isJsonObject(data);
+  return isJsonObject(answer.data);
 }
 
 /**
