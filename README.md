@@ -212,7 +212,7 @@ payer is not charged. Then:
 - The call is refused with `403` when card saving is not enabled for your
   account, and the SDK does not retry it on its own.
 
-> **Upgrading from 0.4:** `cards.tokenize`, which sent a card number from your
+> **Upgrading from 0.5:** `cards.tokenize`, which sent a card number from your
 > server, is removed. The endpoint it called no longer exists, so every call
 > failed. Use `cards.createTokenization` as above.
 
