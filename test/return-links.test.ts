@@ -158,6 +158,19 @@ describe('ReturnLinks.verify against links the server built', () => {
     expect(links.isValid(`/return?${query}`, { context: 'redirect' })).toBe(true);
   });
 
+  it('refuses the arrays and nested objects an Express "qs" query holds', () => {
+    const testCase = linkFor('redirect, paid, with an auth code');
+    const parsed: Record<string, unknown> = Object.fromEntries(new URL(testCase.url).searchParams);
+
+    for (const name of ['state', 'success', 'signature_v2']) {
+      for (const bad of [['a', 'b'], { 0: 'a' }, { x: { y: 'z' } }]) {
+        expect(() =>
+          links.verify({ ...parsed, [name]: bad } as never, { context: 'redirect' }),
+        ).toThrow(GetpayinSignatureError);
+      }
+    }
+  });
+
   it('ignores parameters the merchant put on its own return address', () => {
     const testCase = linkFor('redirect, paid, with an auth code');
 
