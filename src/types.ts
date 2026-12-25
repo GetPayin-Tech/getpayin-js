@@ -184,27 +184,59 @@ export interface VccChargeResult {
   paidStatus: string;
 }
 
-export interface TokenizeCardParams extends BillingAddress {
+/**
+ * Parameters for `cards.createTokenization`, which opens a hosted card tokenization.
+ *
+ * The payer enters their card on GetPayIn's checkout, so no card number, expiry or
+ * security code ever reaches your server, your logs or this request. The card is
+ * authorized for one unit of `currency` to prove it is live and the hold is released
+ * straight away; the payer is not charged.
+ *
+ * `externalReference` is your own id for this tokenization (up to 255 characters). It
+ * comes back on the `card_token.created` webhook, and it makes a repeated call safe:
+ * the same reference returns the run already opened for it, and once that run has
+ * produced a card, the same card, rather than putting a second hold on the payer.
+ *
+ * `currency` is the currency of the verification hold. Left out, it is your own
+ * account currency. Any case is accepted and it is sent in upper case.
+ *
+ * `redirectionUrl` and `webhookUrl` must be HTTPS addresses on the integration's
+ * registered domain. Omitted, the integration's configured addresses are used.
+ */
+export interface CreateTokenizationParams {
   firstName: string;
   lastName: string;
   email?: string;
   customerReference?: string;
   externalReference?: string;
-  cardNumber: string;
-  cardExpiryMonth: Numeric;
-  cardExpiryYear: Numeric;
-  cardCvv?: string;
+  orderTitle?: string;
+  currency?: CurrencyCode;
+  redirectionUrl?: string;
+  webhookUrl?: string;
 }
 
-export interface TokenizeCardResult {
-  token: string;
-  card: {
-    brand: string | null;
-    last4: string | null;
-    expMonth: number | null;
-    expYear: number | null;
-  };
+/**
+ * A hosted tokenization that has been opened. Send the payer to `tokenizationUrl`
+ * before `expiresAt`.
+ *
+ * `status` is `pending` until the payer finishes, then `completed` or `failed`. A
+ * repeated call whose `externalReference` already produced a card answers
+ * `completed` with its `cardToken`; otherwise `cardToken` is null.
+ *
+ * Take the card from the `card_token.created` webhook, which is signed.
+ *
+ * `verificationAmount` is the hold in minor units, so `100` is 1.00 of
+ * `verificationCurrency`.
+ */
+export interface CreateTokenizationResult {
+  tokenizationId: string;
+  tokenizationUrl: string;
+  verificationAmount: number;
+  verificationCurrency: string;
+  externalReference: string | null;
   status: string;
+  cardToken: string | null;
+  expiresAt: string;
 }
 
 export interface ChargeTokenParams extends BillingAddress {

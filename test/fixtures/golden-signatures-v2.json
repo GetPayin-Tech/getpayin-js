@@ -426,6 +426,54 @@
             "signed_text_v2": "request:integration.v2.tokens.revoke\ncard_token=tok_xyz"
         },
         {
+            "name": "tokens.init with every field, the currency in lower case",
+            "spec": "TOKENIZATION_CREATE",
+            "operation": "integration.v2.tokens.init",
+            "sdkInput": {
+                "firstName": "John",
+                "lastName": "Doe",
+                "email": "john@example.com",
+                "customerReference": "cust-9001",
+                "externalReference": "tok-ref-0001",
+                "orderTitle": "Card verification",
+                "currency": "egp",
+                "redirectionUrl": "https://shop.example.com/cards/return",
+                "webhookUrl": "https://shop.example.com/webhooks/getpayin"
+            },
+            "body": {
+                "first_name": "John",
+                "last_name": "Doe",
+                "email": "john@example.com",
+                "customer_reference": "cust-9001",
+                "external_reference": "tok-ref-0001",
+                "order_title": "Card verification",
+                "currency": "EGP",
+                "redirection_url": "https://shop.example.com/cards/return",
+                "webhook_url": "https://shop.example.com/webhooks/getpayin"
+            },
+            "signature": "0JYdGMPGBTK5Wf8IieTen+tymh71zySDQiItjfqh6hY=",
+            "signature_v2": "hDuzpFtpOJzTpNwx8Yc9dCta9J3NW4ebZmIqqMui/So=",
+            "signed_text_v2": "request:integration.v2.tokens.init\ncurrency=EGP\ncustomer_reference=cust-9001\nemail=john@example.com\nexternal_reference=tok-ref-0001\nfirst_name=John\nlast_name=Doe\norder_title=Card verification\nredirection_url=https://shop.example.com/cards/return\nwebhook_url=https://shop.example.com/webhooks/getpayin"
+        },
+        {
+            "name": "tokens.init with only the required fields and invisible characters",
+            "spec": "TOKENIZATION_CREATE",
+            "operation": "integration.v2.tokens.init",
+            "sdkInput": {
+                "firstName": " Jane‎‏؜​﻿　",
+                "lastName": " Roe ",
+                "currency": " usd "
+            },
+            "body": {
+                "first_name": "Jane",
+                "last_name": "Roe",
+                "currency": "USD"
+            },
+            "signature": "3mjWCnVmWXWGlco+U4/13xSdbiRPzvEwkQulnRmbk2U=",
+            "signature_v2": "yUHp9JvvozudgWLSWQGcvaw5BTME9wQQ4sabFh3rdjw=",
+            "signed_text_v2": "request:integration.v2.tokens.init\ncurrency=USD\nfirst_name=Jane\nlast_name=Roe"
+        },
+        {
             "name": "recurring.create",
             "spec": "RECURRING_CREATE",
             "operation": "integration.v2.recurring.init",

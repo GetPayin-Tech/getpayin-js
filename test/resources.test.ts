@@ -209,30 +209,66 @@ describe('payments', () => {
 });
 
 describe('cards', () => {
-  it('tokenize maps the nested card object to camelCase', async () => {
+  it('createTokenization posts to tokens/init with both signatures and maps the result', async () => {
     const { getpayin, calls } = client({
       success: true,
       data: {
-        token: 'tok_1',
-        card: { brand: 'visa', last4: '1111', exp_month: 12, exp_year: 2030 },
-        status: 'active',
+        tokenization_id: 'tz_1',
+        tokenization_url: 'https://pay.getpayin.com/integration/checkout?x=1',
+        verification_amount: 100,
+        verification_currency: 'EGP',
+        external_reference: 'tok-ref-1',
+        status: 'pending',
+        card_token: null,
+        expires_at: '2026-12-25T12:00:00+00:00',
       },
     });
 
-    const result = await getpayin.cards.tokenize({
+    const result = await getpayin.cards.createTokenization({
       firstName: 'A',
       lastName: 'B',
-      cardNumber: '4111111111111111',
-      cardExpiryMonth: '12',
-      cardExpiryYear: '2030',
-      country: 'EG',
-      address: 'a',
-      city: 'c',
+      externalReference: 'tok-ref-1',
+      currency: 'egp',
     });
 
-    expect(calls[0]?.url).toBe('https://pay.getpayin.com/api/v2/integration/tokens/card');
-    expect(result.token).toBe('tok_1');
-    expect(result.card).toEqual({ brand: 'visa', last4: '1111', expMonth: 12, expYear: 2030 });
+    const body = bodyOf(calls[0]!);
+    expect(calls[0]?.url).toBe('https://pay.getpayin.com/api/v2/integration/tokens/init');
+    expect(body.currency).toBe('EGP');
+    expect(body).toHaveProperty('signature');
+    expect(body).toHaveProperty('signature_v2');
+    expect(body).not.toHaveProperty('card_number');
+    expect(result).toEqual({
+      tokenizationId: 'tz_1',
+      tokenizationUrl: 'https://pay.getpayin.com/integration/checkout?x=1',
+      verificationAmount: 100,
+      verificationCurrency: 'EGP',
+      externalReference: 'tok-ref-1',
+      status: 'pending',
+      cardToken: null,
+      expiresAt: '2026-12-25T12:00:00+00:00',
+    });
+  });
+
+  it('createTokenization returns the card of a run that already finished', async () => {
+    const { getpayin } = client({
+      success: true,
+      data: {
+        tokenization_id: 'tz_1',
+        tokenization_url: 'https://pay.getpayin.com/integration/checkout?x=1',
+        verification_amount: 100,
+        verification_currency: 'EGP',
+        external_reference: null,
+        status: 'completed',
+        card_token: 'CRD-9a07',
+        expires_at: '2026-12-25T12:00:00+00:00',
+      },
+    });
+
+    const result = await getpayin.cards.createTokenization({ firstName: 'A', lastName: 'B' });
+
+    expect(result.status).toBe('completed');
+    expect(result.cardToken).toBe('CRD-9a07');
+    expect(result.externalReference).toBeNull();
   });
 
   it('revoke returns the message even though the envelope has no data', async () => {
@@ -295,29 +331,20 @@ describe('cards', () => {
     expect(result).toEqual({ message: 'Token revoked.' });
   });
 
-  it('tokenize rejects with a forbidden error when card tokenization is not enabled', async () => {
+  it('createTokenization rejects with a forbidden error when card saving is not enabled', async () => {
     const { fetch } = fakeFetch(() => ({
       status: 403,
       json: {
         success: false,
         message:
-          'Card tokenization is not enabled for your account. Please contact the business team.',
+          'Hosted card tokenization requires Cybersource Unified Checkout on this account. Please contact the business team.',
       },
     }));
     const getpayin = new GetpayinClient({ publicToken: 'pub_token', hashToken: HASH, fetch });
 
     const error = (await getpayin.cards
-      .tokenize({
-        firstName: 'A',
-        lastName: 'B',
-        cardNumber: '4111111111111111',
-        cardExpiryMonth: '12',
-        cardExpiryYear: '2030',
-        country: 'EG',
-        address: 'a',
-        city: 'c',
-      })
-      .catch((e) => e)) as GetpayinApiError;
+      .createTokenization({ firstName: 'A', lastName: 'B' })
+      .catch((e: unknown) => e)) as GetpayinApiError;
 
     expect(error).toBeInstanceOf(GetpayinApiError);
     expect(error.isForbidden).toBe(true);

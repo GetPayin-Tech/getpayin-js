@@ -114,18 +114,6 @@ $cases = [
         'values' => ['Ali', 'Hassan', '2', '75', 'Book', '4111111111111111', '01', '2031', 'EG', 'Nile St', 'Giza'],
     ],
     [
-        'name' => 'cards.tokenize CA (state block)',
-        'endpoint' => 'CARD_TOKENIZE',
-        'input' => [
-            'firstName' => 'Marie', 'lastName' => 'Tremblay', 'email' => 'marie@example.com',
-            'customerReference' => 'cust-9', 'externalReference' => 'ext-9',
-            'cardNumber' => '4111111111111111', 'cardExpiryMonth' => '06', 'cardExpiryYear' => '2032',
-            'cardCvv' => '999', 'country' => 'CA', 'address' => '10 King St', 'city' => 'Toronto',
-            'canadaState' => 'ON', 'postalCode' => 'M5H 2N2',
-        ],
-        'values' => ['Marie', 'Tremblay', 'marie@example.com', 'cust-9', 'ext-9', '4111111111111111', '06', '2032', '999', 'CA', '10 King St', 'Toronto', 'ON', 'M5H 2N2'],
-    ],
-    [
         'name' => 'cards.charge US',
         'endpoint' => 'CARD_CHARGE',
         'input' => [

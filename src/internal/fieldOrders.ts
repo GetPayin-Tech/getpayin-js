@@ -3,9 +3,9 @@ import type {
   ChargeTokenParams,
   CreateInvoiceParams,
   CreateRecurringParams,
+  CreateTokenizationParams,
   InvoiceRef,
   RevokeTokenParams,
-  TokenizeCardParams,
   VccChargeParams,
 } from '../types';
 
@@ -149,24 +149,26 @@ export const VCC_CHARGE: EndpointSpec<VccChargeParams> = {
   ],
 };
 
-export const CARD_TOKENIZE: EndpointSpec<TokenizeCardParams> = {
+/**
+ * Opens a hosted card tokenization. No card data is sent: the payer enters the
+ * card on GetPayIn's checkout. Every field is signed, in the documented field order.
+ * The server upper-cases `currency` before it checks the signature, so the SDK
+ * does too.
+ */
+export const TOKENIZATION_CREATE: EndpointSpec<CreateTokenizationParams> = {
   method: 'POST',
-  path: '/api/v2/integration/tokens/card',
-  operation: 'integration.v2.tokens.card',
-  countryStateBlock: true,
+  path: '/api/v2/integration/tokens/init',
+  operation: 'integration.v2.tokens.init',
   fields: [
     { sdk: 'firstName', wire: 'first_name' },
     { sdk: 'lastName', wire: 'last_name' },
     { sdk: 'email', wire: 'email' },
     { sdk: 'customerReference', wire: 'customer_reference' },
     { sdk: 'externalReference', wire: 'external_reference' },
-    { sdk: 'cardNumber', wire: 'card_number' },
-    { sdk: 'cardExpiryMonth', wire: 'card_expiry_month' },
-    { sdk: 'cardExpiryYear', wire: 'card_expiry_year' },
-    { sdk: 'cardCvv', wire: 'card_cvv' },
-    { sdk: 'country', wire: 'country' },
-    { sdk: 'address', wire: 'address' },
-    { sdk: 'city', wire: 'city' },
+    { sdk: 'orderTitle', wire: 'order_title' },
+    { sdk: 'currency', wire: 'currency', uppercase: true },
+    { sdk: 'redirectionUrl', wire: 'redirection_url' },
+    { sdk: 'webhookUrl', wire: 'webhook_url' },
   ],
 };
 

@@ -3,7 +3,6 @@ import { GetpayinClient } from '../src/client';
 import {
   CARD_CHARGE,
   CARD_REVOKE,
-  CARD_TOKENIZE,
   INVOICE_CREATE,
   PAYMENT_CHECK_STATUS,
   PAYMENT_REFUND,
@@ -11,6 +10,7 @@ import {
   PAYMENT_SETTLE,
   PAYMENT_VOID,
   RECURRING_CREATE,
+  TOKENIZATION_CREATE,
   VCC_CHARGE,
 } from '../src/internal/fieldOrders';
 import type { EndpointSpec } from '../src/internal/fieldOrders';
@@ -37,10 +37,10 @@ const SPECS: Record<string, AnySpec> = {
   PAYMENT_REVERSE_AUTHORIZATION,
   PAYMENT_CHECK_STATUS,
   VCC_CHARGE,
-  CARD_TOKENIZE,
   CARD_CHARGE,
   CARD_REVOKE,
   RECURRING_CREATE,
+  TOKENIZATION_CREATE,
 };
 
 describe('request signature_v2 against the server', () => {
