@@ -103,13 +103,24 @@ export function buildRequestSignatureV2(
   fields: Readonly<Record<string, SignableValue>>,
   hashToken: string,
 ): string {
+  return buildSignatureV2('request', flattenSignableFields(fields), hashToken, operation);
+}
+
+/**
+ * The lines a version 2 signature is made of for a set of fields: one entry per
+ * value, trimmed, with lists and objects expanded by position or key and a
+ * field that is `undefined` or `null` left out.
+ */
+export function flattenSignableFields(
+  fields: Readonly<Record<string, SignableValue>>,
+): Record<string, string> {
   const flat: Record<string, string> = {};
 
   for (const [name, value] of Object.entries(fields)) {
     flattenSignableValue(name, value, flat);
   }
 
-  return buildSignatureV2('request', flat, hashToken, operation);
+  return flat;
 }
 
 function flattenSignableValue(

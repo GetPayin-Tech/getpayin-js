@@ -58,3 +58,25 @@ export type {
   VerifyReturnLinkOptions,
   VerifiedReturnLink,
 } from './return-links';
+
+export type {
+  StatsDay,
+  StatsGranularity,
+  ListParams,
+  StatsParams,
+  TopParams,
+  PageMeta,
+  Page,
+  Money,
+  StatsRange,
+  DeleteResult,
+  CreateProductParams,
+  UpdateProductParams,
+  Product,
+  ProductsStats,
+  ProductsStatsSeriesEntry,
+  ProductStats,
+  ProductStatsSeriesEntry,
+  TopProductEntry,
+  TopProducts,
+} from './record-types';

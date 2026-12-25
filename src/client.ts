@@ -3,6 +3,7 @@ import { resolveConfig } from './config';
 import { Cards } from './resources/cards';
 import { Invoices } from './resources/invoices';
 import { Payments } from './resources/payments';
+import { Products } from './resources/products';
 import { Recurring } from './resources/recurring';
 import { ReturnLinks } from './return-links';
 import { Vcc } from './resources/vcc';
@@ -14,6 +15,7 @@ import { Webhooks } from './webhooks';
  *
  * - `invoices` — create checkouts.
  * - `payments` — void, refund, settle, reverse authorization, and check status.
+ * - `products`: save, read, change and delete products, and read their sales.
  * - `vcc` — server-to-server raw-card charges.
  * - `cards`: open a hosted tokenization, charge, and revoke stored cards.
  * - `recurring` — create and manage recurring mandates.
@@ -28,6 +30,8 @@ export class GetpayinClient {
   readonly invoices: Invoices;
 
   readonly payments: Payments;
+
+  readonly products: Products;
 
   readonly vcc: Vcc;
 
@@ -44,6 +48,7 @@ export class GetpayinClient {
 
     this.invoices = new Invoices(resolved);
     this.payments = new Payments(resolved);
+    this.products = new Products(resolved);
     this.vcc = new Vcc(resolved);
     this.cards = new Cards(resolved);
     this.recurring = new Recurring(resolved);

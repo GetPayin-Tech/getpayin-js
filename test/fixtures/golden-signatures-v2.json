@@ -681,6 +681,331 @@
             "signed_text_v2": "request:integration.v2.tokens.charge\ncard_token=tok_abc\ninitiator=merchant\nitems.0.product_id=prod0\nitems.0.quantity=1\nitems.1.product_id=prod1\nitems.1.quantity=2\nitems.10.product_id=prod10\nitems.10.quantity=11\nitems.11.product_id=prod11\nitems.11.quantity=12\nitems.2.product_id=prod2\nitems.2.quantity=3\nitems.3.product_id=prod3\nitems.3.quantity=4\nitems.4.product_id=prod4\nitems.4.quantity=5\nitems.5.product_id=prod5\nitems.5.quantity=6\nitems.6.product_id=prod6\nitems.6.quantity=7\nitems.7.product_id=prod7\nitems.7.quantity=8\nitems.8.product_id=prod8\nitems.8.quantity=9\nitems.9.product_id=prod9\nitems.9.quantity=10"
         }
     ],
+    "records": [
+        {
+            "name": "products.list with no parameters signs page 1 and sends nothing",
+            "resource": "products",
+            "method": "list",
+            "transport": "query",
+            "operation": "integration.v2.products.index",
+            "args": [],
+            "sent": [],
+            "signedOnly": {
+                "page": "1"
+            },
+            "signature_v2": "MG6FiLsqysyg//byqi0GvpuYpl0Iykyj8NGATJGzcgw=",
+            "signed_text_v2": "request:integration.v2.products.index\npage=1"
+        },
+        {
+            "name": "products.list with every filter",
+            "resource": "products",
+            "method": "list",
+            "transport": "query",
+            "operation": "integration.v2.products.index",
+            "args": [
+                {
+                    "page": 2,
+                    "search": " beans & co+/= ",
+                    "externalReference": "sku-1"
+                }
+            ],
+            "sent": {
+                "page": "2",
+                "search": "beans & co+/=",
+                "external_reference": "sku-1"
+            },
+            "signedOnly": [],
+            "signature_v2": "4zlUtT7t851XDOqzZcc/e3zdPobcL+YTk2/9ObWgot8=",
+            "signed_text_v2": "request:integration.v2.products.index\nexternal_reference=sku-1\npage=2\nsearch=beans & co+/="
+        },
+        {
+            "name": "products.create with two images and an external_reference",
+            "resource": "products",
+            "method": "create",
+            "transport": "json",
+            "operation": "integration.v2.products.store",
+            "args": [
+                {
+                    "name": "Coffee beans 1 kg",
+                    "price": 12345,
+                    "currency": "USD",
+                    "images": [
+                        "https://cdn.example.com/beans.png",
+                        "https://cdn.example.com/beans-2.png"
+                    ],
+                    "externalReference": "sku-1001"
+                }
+            ],
+            "sent": {
+                "name": "Coffee beans 1 kg",
+                "price": 12345,
+                "currency": "USD",
+                "images": [
+                    "https://cdn.example.com/beans.png",
+                    "https://cdn.example.com/beans-2.png"
+                ],
+                "external_reference": "sku-1001"
+            },
+            "signedOnly": [],
+            "signature_v2": "+JiByVNUNU326UzaP1em9MeHiNiCuLw4PpUKbVf7nGo=",
+            "signed_text_v2": "request:integration.v2.products.store\ncurrency=USD\nexternal_reference=sku-1001\nimages.0=https://cdn.example.com/beans.png\nimages.1=https://cdn.example.com/beans-2.png\nname=Coffee beans 1 kg\nprice=12345"
+        },
+        {
+            "name": "products.create with eight images",
+            "resource": "products",
+            "method": "create",
+            "transport": "json",
+            "operation": "integration.v2.products.store",
+            "args": [
+                {
+                    "name": "Tea",
+                    "price": 0,
+                    "currency": "EGP",
+                    "images": [
+                        "https://cdn.example.com/0.png",
+                        "https://cdn.example.com/1.png",
+                        "https://cdn.example.com/2.png",
+                        "https://cdn.example.com/3.png",
+                        "https://cdn.example.com/4.png",
+                        "https://cdn.example.com/5.png",
+                        "https://cdn.example.com/6.png",
+                        "https://cdn.example.com/7.png"
+                    ],
+                    "description": "Loose leaf",
+                    "unit": "Box"
+                }
+            ],
+            "sent": {
+                "name": "Tea",
+                "price": 0,
+                "currency": "EGP",
+                "images": [
+                    "https://cdn.example.com/0.png",
+                    "https://cdn.example.com/1.png",
+                    "https://cdn.example.com/2.png",
+                    "https://cdn.example.com/3.png",
+                    "https://cdn.example.com/4.png",
+                    "https://cdn.example.com/5.png",
+                    "https://cdn.example.com/6.png",
+                    "https://cdn.example.com/7.png"
+                ],
+                "description": "Loose leaf",
+                "unit": "Box"
+            },
+            "signedOnly": [],
+            "signature_v2": "sWeUqbLJ5IpmLM1AL3NDgUVkAC4AFzPSkkqT5RPtigY=",
+            "signed_text_v2": "request:integration.v2.products.store\ncurrency=EGP\ndescription=Loose leaf\nimages.0=https://cdn.example.com/0.png\nimages.1=https://cdn.example.com/1.png\nimages.2=https://cdn.example.com/2.png\nimages.3=https://cdn.example.com/3.png\nimages.4=https://cdn.example.com/4.png\nimages.5=https://cdn.example.com/5.png\nimages.6=https://cdn.example.com/6.png\nimages.7=https://cdn.example.com/7.png\nname=Tea\nprice=0\nunit=Box"
+        },
+        {
+            "name": "products.create with an empty images list, a blank external_reference and noise",
+            "resource": "products",
+            "method": "create",
+            "transport": "json",
+            "operation": "integration.v2.products.store",
+            "args": [
+                {
+                    "name": "  Tea ​",
+                    "price": 500,
+                    "currency": "USD",
+                    "images": [],
+                    "externalReference": "  "
+                }
+            ],
+            "sent": {
+                "name": "Tea",
+                "price": 500,
+                "currency": "USD",
+                "images": [],
+                "external_reference": ""
+            },
+            "signedOnly": [],
+            "signature_v2": "ZTePCw1sJ5XO84sB3BMz7SDZ2E7u8X0D3Pwjb2LJ3HA=",
+            "signed_text_v2": "request:integration.v2.products.store\ncurrency=USD\nexternal_reference=\nimages=\nname=Tea\nprice=500"
+        },
+        {
+            "name": "products.retrieve",
+            "resource": "products",
+            "method": "retrieve",
+            "transport": "query",
+            "operation": "integration.v2.products.show",
+            "args": [
+                "6f1c2a9b8d3e4"
+            ],
+            "sent": [],
+            "signedOnly": {
+                "product": "6f1c2a9b8d3e4"
+            },
+            "signature_v2": "lj25p/7tU8Myk1JFPQrc/aGaywfjs2HGoKKfcRa7Of0=",
+            "signed_text_v2": "request:integration.v2.products.show\nproduct=6f1c2a9b8d3e4"
+        },
+        {
+            "name": "products.update with images and clearing the description",
+            "resource": "products",
+            "method": "update",
+            "transport": "json",
+            "operation": "integration.v2.products.update",
+            "args": [
+                "6f1c2a9b8d3e4",
+                {
+                    "price": 9900,
+                    "description": "",
+                    "images": [
+                        "https://cdn.example.com/new.png"
+                    ]
+                }
+            ],
+            "sent": {
+                "price": 9900,
+                "description": "",
+                "images": [
+                    "https://cdn.example.com/new.png"
+                ]
+            },
+            "signedOnly": {
+                "product": "6f1c2a9b8d3e4"
+            },
+            "signature_v2": "TPSJKhx+x2kl/j/7y99wEpvlJllX9zAriVCPIFPmR5U=",
+            "signed_text_v2": "request:integration.v2.products.update\ndescription=\nimages.0=https://cdn.example.com/new.png\nprice=9900\nproduct=6f1c2a9b8d3e4"
+        },
+        {
+            "name": "products.update clearing the images",
+            "resource": "products",
+            "method": "update",
+            "transport": "json",
+            "operation": "integration.v2.products.update",
+            "args": [
+                "6f1c2a9b8d3e4",
+                {
+                    "images": []
+                }
+            ],
+            "sent": {
+                "images": []
+            },
+            "signedOnly": {
+                "product": "6f1c2a9b8d3e4"
+            },
+            "signature_v2": "Ej25SDwRoxHsnBs/8YmBXTZWqhEuAD49InpmDP3TIWs=",
+            "signed_text_v2": "request:integration.v2.products.update\nimages=\nproduct=6f1c2a9b8d3e4"
+        },
+        {
+            "name": "products.delete",
+            "resource": "products",
+            "method": "delete",
+            "transport": "query",
+            "operation": "integration.v2.products.destroy",
+            "args": [
+                "6f1c2a9b8d3e4"
+            ],
+            "sent": [],
+            "signedOnly": {
+                "product": "6f1c2a9b8d3e4"
+            },
+            "signature_v2": "1n9vuqFx3UpEyIHqXYr46vE0ZdJkR9uysH2Y8q9OrFo=",
+            "signed_text_v2": "request:integration.v2.products.destroy\nproduct=6f1c2a9b8d3e4"
+        },
+        {
+            "name": "products.stats with no parameters",
+            "resource": "products",
+            "method": "stats",
+            "transport": "query",
+            "operation": "integration.v2.products.stats",
+            "args": [],
+            "sent": [],
+            "signedOnly": [],
+            "signature_v2": "t+rf0viZasMY7FKyrsYw/oQT/zNsoVOqvImi2mn4UnY=",
+            "signed_text_v2": "request:integration.v2.products.stats"
+        },
+        {
+            "name": "products.stats with a series",
+            "resource": "products",
+            "method": "stats",
+            "transport": "query",
+            "operation": "integration.v2.products.stats",
+            "args": [
+                {
+                    "from": "2026-05-01",
+                    "to": "2026-05-31",
+                    "granularity": "week"
+                }
+            ],
+            "sent": {
+                "from": "2026-05-01",
+                "to": "2026-05-31",
+                "granularity": "week"
+            },
+            "signedOnly": [],
+            "signature_v2": "nNcMfRks7sunu3rMnZWi6XGWXXnRNFyf/DmThnPkheM=",
+            "signed_text_v2": "request:integration.v2.products.stats\nfrom=2026-05-01\ngranularity=week\nto=2026-05-31"
+        },
+        {
+            "name": "products.stats with Date objects",
+            "resource": "products",
+            "method": "stats",
+            "transport": "query",
+            "operation": "integration.v2.products.stats",
+            "args": [
+                {
+                    "from": "@date:2026-05-01",
+                    "to": "@date:2026-05-31"
+                }
+            ],
+            "sent": {
+                "from": "2026-05-01",
+                "to": "2026-05-31"
+            },
+            "signedOnly": [],
+            "signature_v2": "diGAqlt/t+8L1iH/ehCSDuRFLbE+cYBpmlWIdHIirtI=",
+            "signed_text_v2": "request:integration.v2.products.stats\nfrom=2026-05-01\nto=2026-05-31"
+        },
+        {
+            "name": "products.retrieveStats",
+            "resource": "products",
+            "method": "retrieveStats",
+            "transport": "query",
+            "operation": "integration.v2.products.product-stats",
+            "args": [
+                "6f1c2a9b8d3e4",
+                {
+                    "from": "2026-05-01",
+                    "to": "2026-05-31",
+                    "granularity": "day"
+                }
+            ],
+            "sent": {
+                "from": "2026-05-01",
+                "to": "2026-05-31",
+                "granularity": "day"
+            },
+            "signedOnly": {
+                "product": "6f1c2a9b8d3e4"
+            },
+            "signature_v2": "vhPRMnQtkS3io8TRLF/KXjRqBcvzZCUyzqQ8gbjXDqQ=",
+            "signed_text_v2": "request:integration.v2.products.product-stats\nfrom=2026-05-01\ngranularity=day\nproduct=6f1c2a9b8d3e4\nto=2026-05-31"
+        },
+        {
+            "name": "products.top",
+            "resource": "products",
+            "method": "top",
+            "transport": "query",
+            "operation": "integration.v2.products.top",
+            "args": [
+                {
+                    "from": "2026-05-01",
+                    "to": "2026-05-31",
+                    "limit": 5
+                }
+            ],
+            "sent": {
+                "from": "2026-05-01",
+                "to": "2026-05-31",
+                "limit": "5"
+            },
+            "signedOnly": [],
+            "signature_v2": "0KSTBi7AM92Ee1LiyU/XAEchWKo1zuh6wiuD5e8GkDA=",
+            "signed_text_v2": "request:integration.v2.products.top\nfrom=2026-05-01\nlimit=5\nto=2026-05-31"
+        }
+    ],
     "returnLinks": [
         {
             "name": "redirect, paid, with an auth code and a state",
