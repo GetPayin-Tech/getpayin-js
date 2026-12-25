@@ -349,15 +349,32 @@ describe('Idempotency-Key validation', () => {
     expect(calls[0]?.headers['Idempotency-Key']).toBe('k'.repeat(64));
   });
 
-  it('counts characters, not bytes, as the server does', async () => {
+  it.each([
+    ['a non-ASCII character', 'order-\u20AC'],
+    ['a line break', 'order\r\nX-Injected: 1'],
+    ['a control character', 'order\u0007'],
+    ['a leading space', ' order'],
+    ['a trailing space', 'order '],
+    ['a leading tab', '\torder'],
+    ['a DEL character', 'order\u007F'],
+  ])('refuses a key with %s before anything is sent', async (_label, key) => {
     const { fetch, calls } = fakeFetch(() => ({ json: { success: true, data: {} } }));
 
-    await execute(fakeConfig({ fetch }), post('\u20AC'.repeat(64)));
-    expect(calls).toHaveLength(1);
+    const error = (await execute(fakeConfig({ fetch }), post(key)).catch(
+      (e) => e,
+    )) as GetpayinValidationError;
 
-    await expect(execute(fakeConfig({ fetch }), post('\u20AC'.repeat(65)))).rejects.toBeInstanceOf(
-      GetpayinValidationError,
-    );
+    expect(error).toBeInstanceOf(GetpayinValidationError);
+    expect(error.field).toBe('idempotencyKey');
+    expect(calls).toHaveLength(0);
+  });
+
+  it('accepts printable ASCII, spaces inside included', async () => {
+    const { fetch, calls } = fakeFetch(() => ({ json: { success: true, data: {} } }));
+
+    await execute(fakeConfig({ fetch }), post('order 42/a:b_c-~!'));
+
+    expect(calls[0]?.headers['Idempotency-Key']).toBe('order 42/a:b_c-~!');
   });
 
   it('treats a blank key as no key: not sent, and the request is not retried', async () => {

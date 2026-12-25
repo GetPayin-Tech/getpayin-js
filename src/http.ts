@@ -110,12 +110,31 @@ function hasIdempotencyKey(options: RequestOptions): boolean {
 }
 
 /**
- * Refuse an `Idempotency-Key` the server would refuse, before anything is sent.
- * The limit is 64 characters, counted as the server counts them (a character
- * outside ASCII is one, not several bytes).
+ * A key a header can carry unchanged: printable ASCII (0x21 to 0x7E), with
+ * spaces allowed only between visible characters, because a client strips them
+ * from the ends of a header value and the key sent would differ from the key
+ * held.
+ */
+const IDEMPOTENCY_KEY_PATTERN = /^[\x21-\x7E](?:[\x20-\x7E]*[\x21-\x7E])?$/;
+
+/**
+ * Refuse an `Idempotency-Key` that cannot be sent as written or that the server
+ * would refuse, before anything is sent. A blank key is no key and passes. The
+ * limit is 64 characters.
  */
 function assertIdempotencyKey(key: string | undefined): void {
-  if (key !== undefined && Array.from(key).length > MAX_IDEMPOTENCY_KEY_LENGTH) {
+  if (key === undefined || key.trim() === '') {
+    return;
+  }
+
+  if (!IDEMPOTENCY_KEY_PATTERN.test(key)) {
+    throw new GetpayinValidationError(
+      'The idempotency key must be printable ASCII, with no space or control character at either end.',
+      'idempotencyKey',
+    );
+  }
+
+  if (key.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
     throw new GetpayinValidationError(
       `The idempotency key must not exceed ${MAX_IDEMPOTENCY_KEY_LENGTH} characters.`,
       'idempotencyKey',

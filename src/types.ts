@@ -16,7 +16,7 @@ export type StoredCredentialInitiator = 'merchant' | 'customer';
  * signal combined with the client timeout.
  *
  * `idempotencyKey` is sent as the `Idempotency-Key` header, at most 64 characters
- * (the SDK refuses a longer one before sending). What the server does with a
+ * of printable ASCII (the SDK refuses any other key before sending). What the server does with a
  * reused key depends on the call:
  *
  * - `invoices.create`, `cards.charge` and `vcc.charge`: the same key with the same

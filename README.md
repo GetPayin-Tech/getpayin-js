@@ -575,8 +575,9 @@ call carries no key and is not retried.
 Retrying a write after a network error or timeout risks performing it twice. To
 make that safe, pass an `idempotencyKey` in the per-call overrides: the SDK sends
 it as the `Idempotency-Key` header. Keys are scoped per integration and capped at
-64 characters; the SDK refuses a longer one with `GetpayinValidationError` before
-anything is sent. A blank key counts as no key.
+64 characters of printable ASCII, with no space at either end; the SDK refuses any
+other key with `GetpayinValidationError` before anything is sent. A blank key
+counts as no key.
 
 What a reused key does depends on the call:
 
