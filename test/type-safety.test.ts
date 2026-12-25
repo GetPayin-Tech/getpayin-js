@@ -30,6 +30,7 @@ describe('field registry type-linking', () => {
     const spec: EndpointSpec<InvoiceRef> = {
       method: 'POST',
       path: '/api/integration/void',
+      operation: 'integration.void',
       fields: [{ sdk: 'invoiceId', wire: 'invoice_id' }],
     };
 
@@ -43,6 +44,7 @@ describe('field registry type-linking', () => {
     const spec: EndpointSpec<CreateInvoiceParams> = {
       method: 'POST',
       path: '/api/v2/integration/init',
+      operation: 'integration.v2.init',
       fields: [
         { sdk: 'orderTitle', wire: 'order_title' },
         { sdk: 'paymentMode', wire: 'payment_mode', signed: false },

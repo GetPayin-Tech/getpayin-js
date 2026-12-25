@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { GetpayinClient } from '../src/client';
 import { GetpayinApiError } from '../src/errors';
-import { buildSignature } from '../src/signature';
+import { buildSignature, buildSignatureV2 } from '../src/signature';
 import { bodyOf, fakeFetch } from './helpers';
 
 const HASH = 'test_hash_token_abc123';
+
+function mandateV2(action: string): string {
+  return buildSignatureV2('request', { mandate: 'M1' }, HASH, `integration.v2.recurring.${action}`);
+}
 
 function client(data: unknown): {
   getpayin: GetpayinClient;
@@ -340,6 +344,7 @@ describe('recurring', () => {
     expect(calls[0]?.method).toBe('GET');
     expect(calls[0]?.url).toContain('/api/v2/integration/recurring/M1?');
     expect(calls[0]?.url).toContain(`signature=${encodeURIComponent(expectedSig)}`);
+    expect(calls[0]?.url).toContain(`signature_v2=${encodeURIComponent(mandateV2('status'))}`);
     expect(calls[0]?.body).toBeUndefined();
     expect(result).toMatchObject({
       mandateId: 'M1',
@@ -425,6 +430,7 @@ describe('recurring', () => {
     expect(bodyOf(calls[0]!)).toEqual({
       token: 'pub_token',
       signature: buildSignature(['M1'], HASH),
+      signature_v2: mandateV2('cancel'),
     });
     expect(result).toEqual({ cancelled: true, status: 'cancelled' });
   });

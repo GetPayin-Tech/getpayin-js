@@ -1,47 +1,75 @@
 import { coerceToString } from '../coerce';
 import { GetpayinValidationError } from '../errors';
-import { buildSignature } from '../signature';
+import { buildSignature, buildSignatureV2 } from '../signature';
 import type { BillingAddress } from '../types';
 import type { EndpointSpec } from './fieldOrders';
+import { asciiUpperCase, serverTrim } from './trim';
 
-type Append = (value: unknown, wireKey: string, signed: boolean) => void;
+type Append = (value: unknown, wireKey: string, signed: boolean, uppercase?: boolean) => void;
+
+/**
+ * A value that can be signed: text, a number, a boolean, nothing, or a list or
+ * object of those, which is signed one line per element.
+ */
+export type SignableValue =
+  | string
+  | number
+  | bigint
+  | boolean
+  | null
+  | undefined
+  | readonly SignableValue[]
+  | { readonly [key: string]: SignableValue };
+
+/** The one field the server does not trim: the value you chose is the value it keeps. */
+const UNTRIMMED_FIELDS: ReadonlySet<string> = new Set(['return_state']);
 
 /**
  * Turn a camelCase SDK request object into the signed wire body for an
  * {@link EndpointSpec}. The returned object is ready to POST as JSON: it
- * contains the endpoint's fields (snake_case), the public `token`, and the
- * computed `signature`.
+ * contains the endpoint's fields (snake_case), the public `token`, and both
+ * signatures: `signature` (version 1) and `signature_v2` (version 2, bound to
+ * the endpoint's operation name).
  *
- * The signature is built from the same coerced strings that go into the body,
- * in the spec's order, skipping fields the caller did not provide — exactly how
- * the server reconstructs it from `Arr::except($request->validated(), ...)`.
+ * Both signatures are built from the same coerced, trimmed strings that go into
+ * the body, skipping fields the caller did not provide, exactly how GetPayIn
+ * reconstructs them. Version 1
+ * concatenates them in the spec's order; version 2 names each one and sorts
+ * them. Sending both lets one SDK call work against an integration that still
+ * accepts version 1 and one that requires version 2.
+ *
+ * Every text value is trimmed the way the server trims it before it verifies
+ * (see {@link serverTrim}), except `return_state`, and a value that is empty
+ * after trimming is sent and signed as empty.
  */
 export function buildSignedBody<P extends object>(
   spec: EndpointSpec<P>,
   input: P,
   publicToken: string,
   hashToken: string,
-): Record<string, string> {
+): SignedBody {
   const signedValues: string[] = [];
-  const body: Record<string, string> = {};
+  const signedFields: Record<string, string> = {};
+  const body: SignedBody = {};
 
-  const append: Append = (value, wireKey, signed) => {
+  const append: Append = (value, wireKey, signed, uppercase = false) => {
     if (value === undefined || value === null) {
       return;
     }
 
-    const stringValue = coerceToString(value);
+    const stringValue = normalizeText(coerceToString(value), wireKey, uppercase);
     body[wireKey] = stringValue;
 
     if (signed) {
       signedValues.push(stringValue);
+      signedFields[wireKey] = stringValue;
     }
   };
 
   const params = spec.countryStateBlock ? withNormalizedCountry(input) : input;
 
   for (const field of spec.fields) {
-    append(params[field.sdk], field.wire, field.signed !== false);
+    append(params[field.sdk], field.wire, field.signed !== false, field.uppercase === true);
   }
 
   if (spec.countryStateBlock) {
@@ -51,9 +79,86 @@ export function buildSignedBody<P extends object>(
     appendCountryStateBlock(address, append);
   }
 
-  const signature = buildSignature(signedValues, hashToken);
+  return {
+    ...body,
+    token: publicToken,
+    signature: buildSignature(signedValues, hashToken),
+    signature_v2: buildSignatureV2('request', signedFields, hashToken, spec.operation),
+  };
+}
 
-  return { ...body, token: publicToken, signature };
+/**
+ * The version 2 signature for a call you build yourself, from its fields by
+ * wire name. Values are trimmed like the server trims them (except
+ * `return_state`) and lists are expanded one line per element: `images: ['a', 'b']`
+ * signs as `images.0=a` and `images.1=b`, an empty list as `images=`, and a list
+ * of objects as `items.0.product_id=…`. A field that is `undefined` or `null` is
+ * left out, as a field that was never sent.
+ *
+ * `operation` is the operation name GetPayIn gives the endpoint, for example
+ * `integration.v2.init`.
+ */
+export function buildRequestSignatureV2(
+  operation: string,
+  fields: Readonly<Record<string, SignableValue>>,
+  hashToken: string,
+): string {
+  const flat: Record<string, string> = {};
+
+  for (const [name, value] of Object.entries(fields)) {
+    flattenSignableValue(name, value, flat);
+  }
+
+  return buildSignatureV2('request', flat, hashToken, operation);
+}
+
+function flattenSignableValue(
+  name: string,
+  value: SignableValue,
+  out: Record<string, string>,
+): void {
+  if (value === undefined || value === null) {
+    return;
+  }
+
+  if (Array.isArray(value)) {
+    if (value.length === 0) {
+      out[name] = '';
+    }
+
+    value.forEach((element, position) => {
+      flattenSignableValue(`${name}.${position}`, element as SignableValue, out);
+    });
+
+    return;
+  }
+
+  if (typeof value === 'object') {
+    const entries = Object.entries(value);
+
+    if (entries.length === 0) {
+      out[name] = '';
+    }
+
+    for (const [key, element] of entries) {
+      flattenSignableValue(`${name}.${key}`, element, out);
+    }
+
+    return;
+  }
+
+  out[name] = normalizeText(coerceToString(value), name, false);
+}
+
+/**
+ * The text the server will read for one value: trimmed (except `return_state`)
+ * and, for a field the server upper-cases before it verifies, upper-cased the
+ * way PHP does.
+ */
+function normalizeText(text: string, wireKey: string, uppercase: boolean): string {
+  const trimmed = UNTRIMMED_FIELDS.has(wireKey) ? text : serverTrim(text);
+
+  return uppercase ? asciiUpperCase(trimmed) : trimmed;
 }
 
 /**
@@ -72,7 +177,7 @@ function withNormalizedCountry<P extends object>(input: P): P {
     return input;
   }
 
-  const normalized = country.trim().toUpperCase();
+  const normalized = asciiUpperCase(serverTrim(country));
 
   return normalized === country ? input : { ...input, country: normalized };
 }

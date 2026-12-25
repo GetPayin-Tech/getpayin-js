@@ -36,21 +36,27 @@ import type {
  * must exist on `P`), `wire` is the snake_case key sent over the wire, and
  * `signed` (default true) marks whether it contributes to the signature —
  * `false` for fields such as `payment_mode` that are sent but excluded.
+ * `uppercase` marks a field the server upper-cases before it verifies, such as
+ * the `tokens/init` currency, so the SDK signs and sends the upper-cased value.
  */
 export interface FieldSpec<P> {
   sdk: keyof P & string;
   wire: string;
   signed?: boolean;
+  uppercase?: boolean;
 }
 
 /**
- * One endpoint's signing contract: the `path`, the ordered `fields`, and
+ * One endpoint's signing contract: the `path`, the `operation` (the operation name
+ * GetPayIn gives it, which version 2 signatures are bound to), the ordered
+ * `fields`, and
  * `countryStateBlock`, which appends the per-country state fields
  * (us_state/canada_state + postal_code) after `fields`.
  */
 export interface EndpointSpec<P> {
   method: 'POST';
   path: string;
+  operation: string;
   fields: FieldSpec<P>[];
   countryStateBlock?: boolean;
 }
@@ -58,6 +64,7 @@ export interface EndpointSpec<P> {
 export const INVOICE_CREATE: EndpointSpec<CreateInvoiceParams> = {
   method: 'POST',
   path: '/api/v2/integration/init',
+  operation: 'integration.v2.init',
   fields: [
     { sdk: 'firstName', wire: 'first_name' },
     { sdk: 'lastName', wire: 'last_name' },
@@ -76,6 +83,8 @@ export const INVOICE_CREATE: EndpointSpec<CreateInvoiceParams> = {
     { sdk: 'iframe', wire: 'iframe', signed: false },
     { sdk: 'tokenize', wire: 'tokenize', signed: false },
     { sdk: 'mode', wire: 'mode', signed: false },
+    { sdk: 'externalReference', wire: 'external_reference', signed: false },
+    { sdk: 'returnState', wire: 'return_state', signed: false },
   ],
 };
 
@@ -84,36 +93,42 @@ const INVOICE_ID_FIELD: FieldSpec<InvoiceRef> = { sdk: 'invoiceId', wire: 'invoi
 export const PAYMENT_VOID: EndpointSpec<InvoiceRef> = {
   method: 'POST',
   path: '/api/integration/void',
+  operation: 'integration.void',
   fields: [INVOICE_ID_FIELD],
 };
 
 export const PAYMENT_REFUND: EndpointSpec<AmountParams> = {
   method: 'POST',
   path: '/api/integration/refund',
+  operation: 'integration.refund',
   fields: [INVOICE_ID_FIELD, { sdk: 'amount', wire: 'amount' }],
 };
 
 export const PAYMENT_SETTLE: EndpointSpec<AmountParams> = {
   method: 'POST',
   path: '/api/integration/settle',
+  operation: 'integration.settle',
   fields: [INVOICE_ID_FIELD, { sdk: 'amount', wire: 'amount' }],
 };
 
 export const PAYMENT_REVERSE_AUTHORIZATION: EndpointSpec<InvoiceRef> = {
   method: 'POST',
   path: '/api/integration/reverse-authorization',
+  operation: 'integration.reverse-authorization',
   fields: [INVOICE_ID_FIELD],
 };
 
 export const PAYMENT_CHECK_STATUS: EndpointSpec<InvoiceRef> = {
   method: 'POST',
   path: '/api/integration/check-status',
+  operation: 'integration.check-status',
   fields: [INVOICE_ID_FIELD],
 };
 
 export const VCC_CHARGE: EndpointSpec<VccChargeParams> = {
   method: 'POST',
   path: '/api/v2/integration/vcc/charge',
+  operation: 'integration.v2.vcc.charge',
   countryStateBlock: true,
   fields: [
     { sdk: 'firstName', wire: 'first_name' },
@@ -137,6 +152,7 @@ export const VCC_CHARGE: EndpointSpec<VccChargeParams> = {
 export const CARD_TOKENIZE: EndpointSpec<TokenizeCardParams> = {
   method: 'POST',
   path: '/api/v2/integration/tokens/card',
+  operation: 'integration.v2.tokens.card',
   countryStateBlock: true,
   fields: [
     { sdk: 'firstName', wire: 'first_name' },
@@ -157,6 +173,7 @@ export const CARD_TOKENIZE: EndpointSpec<TokenizeCardParams> = {
 export const CARD_CHARGE: EndpointSpec<ChargeTokenParams> = {
   method: 'POST',
   path: '/api/v2/integration/tokens/charge',
+  operation: 'integration.v2.tokens.charge',
   countryStateBlock: true,
   fields: [
     { sdk: 'cardToken', wire: 'card_token' },
@@ -177,12 +194,14 @@ export const CARD_CHARGE: EndpointSpec<ChargeTokenParams> = {
 export const CARD_REVOKE: EndpointSpec<RevokeTokenParams> = {
   method: 'POST',
   path: '/api/v2/integration/tokens/revoke',
+  operation: 'integration.v2.tokens.revoke',
   fields: [{ sdk: 'cardToken', wire: 'card_token' }],
 };
 
 export const RECURRING_CREATE: EndpointSpec<CreateRecurringParams> = {
   method: 'POST',
   path: '/api/v2/integration/recurring/init',
+  operation: 'integration.v2.recurring.init',
   fields: [
     { sdk: 'firstName', wire: 'first_name' },
     { sdk: 'lastName', wire: 'last_name' },

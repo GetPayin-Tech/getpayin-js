@@ -2,7 +2,7 @@ import type { ResolvedConfig } from '../config';
 import { execute } from '../http';
 import { RECURRING_CREATE } from '../internal/fieldOrders';
 import { buildSignedBody } from '../internal/sign-request';
-import { buildSignature } from '../signature';
+import { buildSignature, buildSignatureV2 } from '../signature';
 import type {
   CancelMandateResult,
   CreateRecurringParams,
@@ -69,7 +69,10 @@ export class Recurring {
     const data = await execute<RawMandateStatus>(this.config, {
       method: 'GET',
       path: this.mandatePath(mandateId),
-      query: { token: this.config.publicToken, signature: this.signMandate(mandateId) },
+      query: {
+        token: this.config.publicToken,
+        ...this.signMandate(mandateId, 'status'),
+      },
       signal: overrides?.signal,
     });
 
@@ -106,7 +109,7 @@ export class Recurring {
     return execute<T>(this.config, {
       method: 'POST',
       path: `${this.mandatePath(mandateId)}/${action}`,
-      body: { token: this.config.publicToken, signature: this.signMandate(mandateId) },
+      body: { token: this.config.publicToken, ...this.signMandate(mandateId, action) },
       signal: overrides?.signal,
     });
   }
@@ -115,7 +118,20 @@ export class Recurring {
     return `/api/v2/integration/recurring/${encodeURIComponent(mandateId)}`;
   }
 
-  private signMandate(mandateId: string): string {
-    return buildSignature([mandateId], this.config.hashToken);
+  /**
+   * Both signatures for a mandate call. The only signed value is the mandate id
+   * from the URL, which the server reads untrimmed; version 2 binds it to the
+   * route's operation name, so a signature for `status` is not valid for `cancel`.
+   */
+  private signMandate(mandateId: string, action: string): Record<string, string> {
+    return {
+      signature: buildSignature([mandateId], this.config.hashToken),
+      signature_v2: buildSignatureV2(
+        'request',
+        { mandate: mandateId },
+        this.config.hashToken,
+        `integration.v2.recurring.${action}`,
+      ),
+    };
   }
 }

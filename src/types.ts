@@ -59,46 +59,55 @@ export interface CaBillingAddress extends BillingAddress {
 /**
  * Parameters for `invoices.create`. `redirectionUrl` and `webhookUrl` must be
  * HTTPS URLs on the integration's registered domain; `paymentMode`, `iframe`,
- * `tokenize` and `mode` are optional passthroughs that are sent to the API but
- * excluded from the signature. Set `iframe: true` to have the API return a
- * checkout suitable for embedding.
+ * `tokenize`, `tokenizationConsentText`, `installmentsEnabled`, `installments`
+ * and `mode` are optional passthroughs that are sent to the API but excluded from
+ * the signature. Set `iframe: true` to have the API return a checkout suitable
+ * for embedding.
+ *
+ * Pass `customerId`, the `id` of a customer you saved with `customers.create`, to
+ * make the payment that customer's: `firstName`, `lastName` and `email` are then
+ * optional and the customer's own are used. A blank `customerId` counts as not
+ * sent. Without one, the three are required and the SDK throws
+ * {@link GetpayinValidationError} naming the one that is missing.
+ *
+ * Pass `items`, 1 to 50 saved products with a quantity each, instead of
+ * `orderTitle`, `orderAmount` and `currency`. The amount is the sum of price times
+ * quantity, in the products' hundredths of the major unit, and the checkout title is built from
+ * the product names. Every product must be priced in one currency.
  *
  * Set `tokenize: true` to keep the payer's card as well as charging it. The
- * payment is unchanged — one checkout, one authorization, the same invoice
- * webhooks — and the card is saved from that same authorization, so there is
+ * payment is unchanged: one checkout, one authorization, the same invoice
+ * webhooks, and the card is saved from that same authorization, so there is
  * no second hold and no second visit. The payer ticks a "save my card" consent
  * on the checkout; it governs the card, not the sale, so leaving it unticked
  * still completes the payment and simply keeps no card. Charge the stored card
- * later with `cards.charge`.
+ * later with `cards.charge`. With `mode: 'fields'` the payer ticks no box of
+ * ours, so `tokenizationConsentText`, the exact wording you showed them, is
+ * required, up to 2000 characters.
  *
  * Set `mode: 'fields'` to collect the card on your own page instead. The result
  * then carries a `fields` block whose `clientToken` drives
  * `@getpayin/getpayin/fields`. It needs a registered origin, and it moves you
- * from PCI SAQ A to SAQ A-EP because your page owns the form — wallets and
+ * from PCI SAQ A to SAQ A-EP because your page owns the form; wallets and
  * saving a card stay on `checkoutUrl`.
+ *
+ * Set `installmentsEnabled: true` with `installments`, a whole number from 2 to
+ * 24, to offer the payment in installments.
+ *
+ * `externalReference` is your own id for the order, up to 255 characters. It comes
+ * back on every webhook and return link for the payment, inside their signatures,
+ * so you can find the order without keeping the invoice id. It is not a
+ * deduplication key: several payments may carry one reference.
+ *
+ * `returnState` is a value you choose, up to 128 letters, digits, `-` and `_`.
+ * It is returned unchanged as `state` on the return link, outside the signatures,
+ * so make it hard to guess and check it with `returnLinks.verify`'s
+ * `expectedState`. It is the one value the SDK never trims.
  *
  * Because they are outside the signature, adopting any of them does not change
  * the string an existing integration signs.
  */
-export interface CreateInvoiceParams {
-  firstName: string;
-  lastName: string;
-  email: string;
-  orderTitle: string;
-  orderAmount: Numeric;
-  currency: CurrencyCode;
-  address?: string;
-  city?: string;
-  country?: string;
-  state?: string;
-  redirectionUrl?: string;
-  webhookUrl?: string;
-  orderDetails?: string;
-  paymentMode?: string;
-  iframe?: boolean | number;
-  tokenize?: boolean;
-  mode?: 'redirect' | 'fields';
-}
+export type CreateInvoiceParams = CreateInvoiceBase & InvoicePayer & InvoiceCharge;
 
 /**
  * The ways to complete a payment that `invoices.create` hands back.

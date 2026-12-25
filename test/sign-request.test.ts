@@ -104,6 +104,7 @@ describe('buildSignedBody — body construction rules', () => {
         'order_amount',
         'order_title',
         'signature',
+        'signature_v2',
         'token',
       ].sort(),
     );
@@ -269,7 +270,9 @@ describe('buildSignedBody — body construction rules', () => {
     const body = create(CARD_REVOKE, { cardToken: 'tok_xyz' });
 
     expect(body.card_token).toBe('tok_xyz');
-    expect(Object.keys(body).sort()).toEqual(['card_token', 'signature', 'token'].sort());
+    expect(Object.keys(body).sort()).toEqual(
+      ['card_token', 'signature', 'signature_v2', 'token'].sort(),
+    );
   });
 });
 

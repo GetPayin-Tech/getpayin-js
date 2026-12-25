@@ -177,5 +177,552 @@
             "signature_v2": "Vr49pPlFVvbXmlY4VGB4NBEurjmd4eukQuW/uniuZYY=",
             "signed_text_v2": "webhook\nevent=invoice.authorized\ninvoice_id=4600\ninvoice_status=UNPAID\nmessage=Authorized\nsuccess=1"
         }
+    ],
+    "requests": [
+        {
+            "name": "init with every field and the unsigned extras",
+            "spec": "INVOICE_CREATE",
+            "operation": "integration.v2.init",
+            "sdkInput": {
+                "firstName": "John",
+                "lastName": "Doe",
+                "email": "john@example.com",
+                "orderTitle": "Gold Plan",
+                "orderAmount": 250,
+                "address": "1 Main St",
+                "city": "Cairo",
+                "country": "EG",
+                "state": "C",
+                "currency": "USD",
+                "redirectionUrl": "https://shop.example.com/return",
+                "webhookUrl": "https://shop.example.com/webhook",
+                "orderDetails": "note",
+                "paymentMode": "authorize",
+                "tokenize": true,
+                "externalReference": "order-1057",
+                "returnState": "Ab12_-xyz"
+            },
+            "body": {
+                "first_name": "John",
+                "last_name": "Doe",
+                "email": "john@example.com",
+                "order_title": "Gold Plan",
+                "order_amount": "250",
+                "address": "1 Main St",
+                "city": "Cairo",
+                "country": "EG",
+                "state": "C",
+                "currency": "USD",
+                "redirection_url": "https://shop.example.com/return",
+                "webhook_url": "https://shop.example.com/webhook",
+                "order_details": "note",
+                "payment_mode": "authorize",
+                "tokenize": "1",
+                "external_reference": "order-1057",
+                "return_state": "Ab12_-xyz"
+            },
+            "signature": "HpF+SI9LirGLrMLvVeFVbgxg4P+reftqQoBd3PEGc9M=",
+            "signature_v2": "GLTqhUROWTBAqBPA9fLTR7kbAXNT9bk4wKDjrCRdBGE=",
+            "signed_text_v2": "request:integration.v2.init\naddress=1 Main St\ncity=Cairo\ncountry=EG\ncurrency=USD\nemail=john@example.com\nfirst_name=John\nlast_name=Doe\norder_amount=250\norder_details=note\norder_title=Gold Plan\nredirection_url=https://shop.example.com/return\nstate=C\nwebhook_url=https://shop.example.com/webhook"
+        },
+        {
+            "name": "init with invisible characters around values and a blank optional value",
+            "spec": "INVOICE_CREATE",
+            "operation": "integration.v2.init",
+            "sdkInput": {
+                "firstName": " John‎‏؜​﻿　",
+                "lastName": "‎‏؜​﻿　Doe",
+                "email": "  jane@example.com\n",
+                "orderTitle": "\t Basic plan ⠀",
+                "orderAmount": " 100.00 ",
+                "currency": "EGP",
+                "address": "      ",
+                "orderDetails": "line one\nline two \\ end",
+                "returnState": " keep-me "
+            },
+            "body": {
+                "first_name": "John",
+                "last_name": "Doe",
+                "email": "jane@example.com",
+                "order_title": "Basic plan",
+                "order_amount": "100.00",
+                "address": "",
+                "currency": "EGP",
+                "order_details": "line one\nline two \\ end",
+                "return_state": " keep-me "
+            },
+            "signature": "MFlUEw+ItkgxlDSBx+3bS8RCUHhXWR6cVvZjSAcLE34=",
+            "signature_v2": "nLe3n0VX6GbtUHT6kqLmuvVFMy+8Zoycc6olO3E2myQ=",
+            "signed_text_v2": "request:integration.v2.init\naddress=\ncurrency=EGP\nemail=jane@example.com\nfirst_name=John\nlast_name=Doe\norder_amount=100.00\norder_details=line one\\nline two \\\\ end\norder_title=Basic plan"
+        },
+        {
+            "name": "payments.void",
+            "spec": "PAYMENT_VOID",
+            "operation": "integration.void",
+            "sdkInput": {
+                "invoiceId": 12345
+            },
+            "body": {
+                "invoice_id": "12345"
+            },
+            "signature": "d4Pe2LooHfRZ0El0uFAMxV+/8tEX5i4RZo+4sRt0NqA=",
+            "signature_v2": "Fma4BHcYiBEaa4TEhRFhdgPFJ8/Xaa7XfpMvCP9NWAw=",
+            "signed_text_v2": "request:integration.void\ninvoice_id=12345"
+        },
+        {
+            "name": "payments.refund",
+            "spec": "PAYMENT_REFUND",
+            "operation": "integration.refund",
+            "sdkInput": {
+                "invoiceId": 12345,
+                "amount": "10.50"
+            },
+            "body": {
+                "invoice_id": "12345",
+                "amount": "10.50"
+            },
+            "signature": "+gYgMephgTl8w7XtNKtPni2H1wHwRNTT0y+70agfUmk=",
+            "signature_v2": "yvNckmKOfrHBTLHwUB+7mPx2x+DJ3Bk3J98DNXaSvHI=",
+            "signed_text_v2": "request:integration.refund\namount=10.50\ninvoice_id=12345"
+        },
+        {
+            "name": "payments.settle",
+            "spec": "PAYMENT_SETTLE",
+            "operation": "integration.settle",
+            "sdkInput": {
+                "invoiceId": " 777 ",
+                "amount": 50
+            },
+            "body": {
+                "invoice_id": "777",
+                "amount": "50"
+            },
+            "signature": "Z2Y02Wx2VeE0cfecxRrVbMd4BGlvtp9f7ta8S2JrpG0=",
+            "signature_v2": "IpFk8pHDqNG8DO3p5CwsmJCQbex1hxtMaHbphGiOZgs=",
+            "signed_text_v2": "request:integration.settle\namount=50\ninvoice_id=777"
+        },
+        {
+            "name": "payments.reverseAuthorization",
+            "spec": "PAYMENT_REVERSE_AUTHORIZATION",
+            "operation": "integration.reverse-authorization",
+            "sdkInput": {
+                "invoiceId": 42
+            },
+            "body": {
+                "invoice_id": "42"
+            },
+            "signature": "ktTmBLnCppRJ8/EVaV8G8X3sUe1JKDyo+9E3Qwli3II=",
+            "signature_v2": "DWrnzqOWX7V7IXbzituYLWZ/05TtiHn9qgaT0DLfQo8=",
+            "signed_text_v2": "request:integration.reverse-authorization\ninvoice_id=42"
+        },
+        {
+            "name": "payments.checkStatus",
+            "spec": "PAYMENT_CHECK_STATUS",
+            "operation": "integration.check-status",
+            "sdkInput": {
+                "invoiceId": 42
+            },
+            "body": {
+                "invoice_id": "42"
+            },
+            "signature": "ktTmBLnCppRJ8/EVaV8G8X3sUe1JKDyo+9E3Qwli3II=",
+            "signature_v2": "gAYURtFvaHgxqsLG6rbisxpG1Ovf542fqt978AsQa2U=",
+            "signed_text_v2": "request:integration.check-status\ninvoice_id=42"
+        },
+        {
+            "name": "vcc.charge in the United States",
+            "spec": "VCC_CHARGE",
+            "operation": "integration.v2.vcc.charge",
+            "sdkInput": {
+                "firstName": "Sam",
+                "lastName": "Smith",
+                "email": "sam@example.com",
+                "phone": "+15551234567",
+                "currencyId": 1,
+                "price": 100,
+                "product": "Widget",
+                "referenceNumber": "ref-1",
+                "cardNumber": "4111111111111111",
+                "cardExpiryMonth": "12",
+                "cardExpiryYear": "2030",
+                "cardCvv": "123",
+                "country": "US",
+                "address": "5 Ave",
+                "city": "NYC",
+                "usState": "NY",
+                "postalCode": "10001"
+            },
+            "body": {
+                "first_name": "Sam",
+                "last_name": "Smith",
+                "email": "sam@example.com",
+                "phone": "+15551234567",
+                "currency_id": "1",
+                "price": "100",
+                "product": "Widget",
+                "reference_number": "ref-1",
+                "card_number": "4111111111111111",
+                "card_expiry_month": "12",
+                "card_expiry_year": "2030",
+                "card_cvv": "123",
+                "country": "US",
+                "address": "5 Ave",
+                "city": "NYC",
+                "us_state": "NY",
+                "postal_code": "10001"
+            },
+            "signature": "v6wPjjyQDiMCrYotU/ZarN1WcpcfUBo4pWzMXsNnWYY=",
+            "signature_v2": "g8MCegyp50poDR+x6X/Ye55b3vzBUCkXmDG5MUg46/E=",
+            "signed_text_v2": "request:integration.v2.vcc.charge\naddress=5 Ave\ncard_cvv=123\ncard_expiry_month=12\ncard_expiry_year=2030\ncard_number=4111111111111111\ncity=NYC\ncountry=US\ncurrency_id=1\nemail=sam@example.com\nfirst_name=Sam\nlast_name=Smith\nphone=+15551234567\npostal_code=10001\nprice=100\nproduct=Widget\nreference_number=ref-1\nus_state=NY"
+        },
+        {
+            "name": "tokens.charge in Canada",
+            "spec": "CARD_CHARGE",
+            "operation": "integration.v2.tokens.charge",
+            "sdkInput": {
+                "cardToken": "tok_abc",
+                "initiator": "merchant",
+                "firstName": "Marie",
+                "lastName": "Tremblay",
+                "currency": "USD",
+                "price": 100,
+                "product": "Rebill",
+                "country": "CA",
+                "address": "10 King St",
+                "city": "Toronto",
+                "canadaState": "ON",
+                "postalCode": "M5H 2N2"
+            },
+            "body": {
+                "card_token": "tok_abc",
+                "initiator": "merchant",
+                "first_name": "Marie",
+                "last_name": "Tremblay",
+                "currency": "USD",
+                "price": "100",
+                "product": "Rebill",
+                "country": "CA",
+                "address": "10 King St",
+                "city": "Toronto",
+                "canada_state": "ON",
+                "postal_code": "M5H 2N2"
+            },
+            "signature": "ZhC+2NzKZVhYgDNsgUYVTLOG6OkmGAqf2oAI2LvQScM=",
+            "signature_v2": "ogtb6BLDbGXNEsbsOLecEYAriEERLTA9olwN32UBN2g=",
+            "signed_text_v2": "request:integration.v2.tokens.charge\naddress=10 King St\ncanada_state=ON\ncard_token=tok_abc\ncity=Toronto\ncountry=CA\ncurrency=USD\nfirst_name=Marie\ninitiator=merchant\nlast_name=Tremblay\npostal_code=M5H 2N2\nprice=100\nproduct=Rebill"
+        },
+        {
+            "name": "tokens.revoke",
+            "spec": "CARD_REVOKE",
+            "operation": "integration.v2.tokens.revoke",
+            "sdkInput": {
+                "cardToken": "tok_xyz"
+            },
+            "body": {
+                "card_token": "tok_xyz"
+            },
+            "signature": "W3Pk+G/Xn67/tuKXJhUtF9Euk/NtVMttaKF7uenaLG8=",
+            "signature_v2": "/RPqerXTRA4E4YrLUWgyNqqS1DqzD5J+FD7xS13DjBw=",
+            "signed_text_v2": "request:integration.v2.tokens.revoke\ncard_token=tok_xyz"
+        },
+        {
+            "name": "recurring.create",
+            "spec": "RECURRING_CREATE",
+            "operation": "integration.v2.recurring.init",
+            "sdkInput": {
+                "firstName": "Sam",
+                "lastName": "Doe",
+                "email": "sam@example.com",
+                "orderTitle": "Gold",
+                "orderAmount": 250,
+                "currency": "USD",
+                "cadenceInterval": "month",
+                "cadenceCount": 1,
+                "totalCycles": 12,
+                "endDate": "2027-01-01",
+                "consentText": "I authorise monthly charges.",
+                "externalReference": "sub_1",
+                "redirectionUrl": "https://shop.example.com/r",
+                "webhookUrl": "https://shop.example.com/w"
+            },
+            "body": {
+                "first_name": "Sam",
+                "last_name": "Doe",
+                "email": "sam@example.com",
+                "order_title": "Gold",
+                "order_amount": "250",
+                "currency": "USD",
+                "cadence_interval": "month",
+                "cadence_count": "1",
+                "total_cycles": "12",
+                "end_date": "2027-01-01",
+                "consent_text": "I authorise monthly charges.",
+                "external_reference": "sub_1",
+                "redirection_url": "https://shop.example.com/r",
+                "webhook_url": "https://shop.example.com/w"
+            },
+            "signature": "WhKcyD4mgwk+/3N3vpKLrPuADXt0tduRxYpZ7oeucOM=",
+            "signature_v2": "rOlbbeQKuGJLFbFB+MKUF0v8+rLR7fIe8IxPnmGWamg=",
+            "signed_text_v2": "request:integration.v2.recurring.init\ncadence_count=1\ncadence_interval=month\nconsent_text=I authorise monthly charges.\ncurrency=USD\nemail=sam@example.com\nend_date=2027-01-01\nexternal_reference=sub_1\nfirst_name=Sam\nlast_name=Doe\norder_amount=250\norder_title=Gold\nredirection_url=https://shop.example.com/r\ntotal_cycles=12\nwebhook_url=https://shop.example.com/w"
+        }
+    ],
+    "mandates": [
+        {
+            "action": "status",
+            "operation": "integration.v2.recurring.status",
+            "mandate": "MANDATE_UID_123",
+            "signature": "1Ng/0JPHFEw2oy50UV5yPwUBg13qdYiQEG+eVJ0BGrk=",
+            "signature_v2": "daOSCQA6SDCZBD13GiodJ1IFOVppD/W4jCnpj28ZStg="
+        },
+        {
+            "action": "cancel",
+            "operation": "integration.v2.recurring.cancel",
+            "mandate": "MANDATE_UID_123",
+            "signature": "1Ng/0JPHFEw2oy50UV5yPwUBg13qdYiQEG+eVJ0BGrk=",
+            "signature_v2": "ZInc9gykdNM58xp0M3ChoifUmPri/gnSeDcETgAdMVg="
+        },
+        {
+            "action": "pause",
+            "operation": "integration.v2.recurring.pause",
+            "mandate": "MANDATE_UID_123",
+            "signature": "1Ng/0JPHFEw2oy50UV5yPwUBg13qdYiQEG+eVJ0BGrk=",
+            "signature_v2": "vedzWj5OjyqSWUC9KxNK0f5I+r0cQdti8GTjQF2K8mo="
+        },
+        {
+            "action": "resume",
+            "operation": "integration.v2.recurring.resume",
+            "mandate": "MANDATE_UID_123",
+            "signature": "1Ng/0JPHFEw2oy50UV5yPwUBg13qdYiQEG+eVJ0BGrk=",
+            "signature_v2": "e3I/DAvX3DPMz6bMAmT1F5MjZ/SdLjE/RQj6D5ksGWE="
+        }
+    ],
+    "lists": [
+        {
+            "name": "products.store with images",
+            "operation": "integration.v2.products.store",
+            "fields": {
+                "name": "Coffee beans 1 kg",
+                "price": 12345,
+                "currency": "USD",
+                "images": [
+                    "https://cdn.example.com/beans.png",
+                    "https://cdn.example.com/beans-2.png"
+                ],
+                "external_reference": "sku-1001"
+            },
+            "signature_v2": "+JiByVNUNU326UzaP1em9MeHiNiCuLw4PpUKbVf7nGo=",
+            "signed_text_v2": "request:integration.v2.products.store\ncurrency=USD\nexternal_reference=sku-1001\nimages.0=https://cdn.example.com/beans.png\nimages.1=https://cdn.example.com/beans-2.png\nname=Coffee beans 1 kg\nprice=12345"
+        },
+        {
+            "name": "products.store with an empty images list and an empty external_reference",
+            "operation": "integration.v2.products.store",
+            "fields": {
+                "name": "  Tea ​",
+                "price": 500,
+                "currency": "USD",
+                "images": [],
+                "external_reference": "  "
+            },
+            "signature_v2": "ZTePCw1sJ5XO84sB3BMz7SDZ2E7u8X0D3Pwjb2LJ3HA=",
+            "signed_text_v2": "request:integration.v2.products.store\ncurrency=USD\nexternal_reference=\nimages=\nname=Tea\nprice=500"
+        },
+        {
+            "name": "init with two items",
+            "operation": "integration.v2.init",
+            "fields": {
+                "first_name": "John",
+                "last_name": "Doe",
+                "email": "john.doe@example.com",
+                "items": [
+                    {
+                        "product_id": "8c3f1e7a2b9d4",
+                        "quantity": 2
+                    },
+                    {
+                        "product_id": "5d2a9c7e1f3b8",
+                        "quantity": 1
+                    }
+                ]
+            },
+            "signature_v2": "b3da1ET4jfMo+3D6lqj0oAzO7PrRxX7R986vbe56grM=",
+            "signed_text_v2": "request:integration.v2.init\nemail=john.doe@example.com\nfirst_name=John\nitems.0.product_id=8c3f1e7a2b9d4\nitems.0.quantity=2\nitems.1.product_id=5d2a9c7e1f3b8\nitems.1.quantity=1\nlast_name=Doe"
+        },
+        {
+            "name": "tokens.charge with twelve items sorts items.10 before items.2",
+            "operation": "integration.v2.tokens.charge",
+            "fields": {
+                "card_token": "tok_abc",
+                "initiator": "merchant",
+                "items": [
+                    {
+                        "product_id": "prod0",
+                        "quantity": 1
+                    },
+                    {
+                        "product_id": "prod1",
+                        "quantity": 2
+                    },
+                    {
+                        "product_id": "prod2",
+                        "quantity": 3
+                    },
+                    {
+                        "product_id": "prod3",
+                        "quantity": 4
+                    },
+                    {
+                        "product_id": "prod4",
+                        "quantity": 5
+                    },
+                    {
+                        "product_id": "prod5",
+                        "quantity": 6
+                    },
+                    {
+                        "product_id": "prod6",
+                        "quantity": 7
+                    },
+                    {
+                        "product_id": "prod7",
+                        "quantity": 8
+                    },
+                    {
+                        "product_id": "prod8",
+                        "quantity": 9
+                    },
+                    {
+                        "product_id": "prod9",
+                        "quantity": 10
+                    },
+                    {
+                        "product_id": "prod10",
+                        "quantity": 11
+                    },
+                    {
+                        "product_id": "prod11",
+                        "quantity": 12
+                    }
+                ]
+            },
+            "signature_v2": "UggoSZk5PoG6PWVYtOt+IkipVZWbEIgBtkifQT2o1TY=",
+            "signed_text_v2": "request:integration.v2.tokens.charge\ncard_token=tok_abc\ninitiator=merchant\nitems.0.product_id=prod0\nitems.0.quantity=1\nitems.1.product_id=prod1\nitems.1.quantity=2\nitems.10.product_id=prod10\nitems.10.quantity=11\nitems.11.product_id=prod11\nitems.11.quantity=12\nitems.2.product_id=prod2\nitems.2.quantity=3\nitems.3.product_id=prod3\nitems.3.quantity=4\nitems.4.product_id=prod4\nitems.4.quantity=5\nitems.5.product_id=prod5\nitems.5.quantity=6\nitems.6.product_id=prod6\nitems.6.quantity=7\nitems.7.product_id=prod7\nitems.7.quantity=8\nitems.8.product_id=prod8\nitems.8.quantity=9\nitems.9.product_id=prod9\nitems.9.quantity=10"
+        }
+    ],
+    "trimmedCodePoints": [
+        0,
+        9,
+        10,
+        11,
+        12,
+        13,
+        32,
+        133,
+        160,
+        173,
+        847,
+        1564,
+        4447,
+        4448,
+        5760,
+        6068,
+        6069,
+        6158,
+        8192,
+        8193,
+        8194,
+        8195,
+        8196,
+        8197,
+        8198,
+        8199,
+        8200,
+        8201,
+        8202,
+        8203,
+        8204,
+        8205,
+        8206,
+        8207,
+        8232,
+        8233,
+        8239,
+        8287,
+        8288,
+        8289,
+        8290,
+        8291,
+        8292,
+        8293,
+        8298,
+        8299,
+        8300,
+        8301,
+        8302,
+        8303,
+        10240,
+        12288,
+        12644,
+        65279,
+        65440,
+        119129,
+        119155,
+        119156,
+        119157,
+        119158,
+        119159,
+        119160,
+        119161,
+        119162,
+        917536
+    ],
+    "trimSamples": [
+        {
+            "raw": " x ",
+            "trimmed": "x"
+        },
+        {
+            "raw": "‎x‏",
+            "trimmed": "x"
+        },
+        {
+            "raw": "؜x",
+            "trimmed": "x"
+        },
+        {
+            "raw": "x​",
+            "trimmed": "x"
+        },
+        {
+            "raw": "﻿x﻿",
+            "trimmed": "x"
+        },
+        {
+            "raw": "　x　",
+            "trimmed": "x"
+        },
+        {
+            "raw": " \t\r\n x y ⠀",
+            "trimmed": "x y"
+        },
+        {
+            "raw": "inner ​ space",
+            "trimmed": "inner ​ space"
+        },
+        {
+            "raw": "𝅙x󠀠",
+            "trimmed": "x"
+        },
+        {
+            "raw": " ​　",
+            "trimmed": ""
+        },
+        {
+            "raw": "",
+            "trimmed": ""
+        },
+        {
+            "raw": "café ",
+            "trimmed": "café"
+        }
     ]
 }
