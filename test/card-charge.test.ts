@@ -407,3 +407,34 @@ describe('cards.setupAuthentication and cards.completeAuthentication', () => {
     expect(calls).toHaveLength(1);
   });
 });
+
+describe('card calls that honor no idempotency key', () => {
+  const keyed = { idempotencyKey: 'k-1' } as never;
+  const unkeyed: ReadonlyArray<[string, (client: GetpayinClient) => Promise<unknown>]> = [
+    ['revoke', (c) => c.cards.revoke({ cardToken: 'tok_1' }, keyed)],
+    [
+      'setupAuthentication',
+      (c) => c.cards.setupAuthentication({ cardToken: 'tok_1', reference: 'order-1' }, keyed),
+    ],
+    [
+      'createTokenization',
+      (c) => c.cards.createTokenization({ firstName: 'A', lastName: 'B' }, keyed),
+    ],
+    [
+      'completeAuthentication',
+      (c) =>
+        c.cards.completeAuthentication(
+          { cardToken: 'tok_1', invoiceId: 1, authenticationTransactionId: 'txn_1' },
+          keyed,
+        ),
+    ],
+  ];
+
+  it.each(unkeyed)('%s sends no key and makes one request after a 502', async (_name, call) => {
+    const { getpayin, calls } = setup(() => ({ status: 502, json: { success: false } }));
+
+    await expect(call(getpayin)).rejects.toBeInstanceOf(GetpayinApiError);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.headers['Idempotency-Key']).toBeUndefined();
+  });
+});
