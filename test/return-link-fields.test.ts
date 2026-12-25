@@ -43,4 +43,13 @@ describe('return link fields under version 2', () => {
 
     expect(Object.prototype.hasOwnProperty.call(verified.raw, '__proto__')).toBe(true);
   });
+
+  it('returns a raw object with the ordinary Object methods', () => {
+    const verified = links.verify(link(full, { ['__proto__']: 'x' }), { context: 'redirect' });
+
+    expect(Object.getPrototypeOf(verified.raw)).toBe(Object.prototype);
+    expect(verified.raw.hasOwnProperty).toBe(Object.prototype.hasOwnProperty);
+    expect(String(verified.raw)).toBe('[object Object]');
+    expect(Object.getOwnPropertyDescriptor(verified.raw, '__proto__')?.value).toBe('x');
+  });
 });

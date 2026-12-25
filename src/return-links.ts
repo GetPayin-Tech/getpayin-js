@@ -262,7 +262,7 @@ export class ReturnLinks {
       success: params.success === '1',
       invoiceId: Number(params.invoice_id),
       invoiceStatus: params.invoice_status ?? '',
-      raw: params,
+      raw: { ...params },
     };
 
     if (signatureVersion === 2) {
