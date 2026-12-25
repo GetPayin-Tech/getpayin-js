@@ -1,5 +1,5 @@
 import type { ResolvedConfig } from '../config';
-import { GetpayinApiError, GetpayinValidationError } from '../errors';
+import { GetpayinValidationError } from '../errors';
 import { execute } from '../http';
 import {
   CARD_AUTHENTICATION_COMPLETE,
@@ -177,7 +177,7 @@ export class Cards {
       signal: overrides?.signal,
       envelope: true,
       acceptStatuses: [202],
-      acceptBody: (body) => body.status === 'requires_authentication',
+      acceptBody: isAuthenticationStep,
       unreadableAnswer: 'charge',
     });
 
@@ -279,17 +279,26 @@ function toChargeResult(data: RawTokenCharge): ChargeTokenResult {
   };
 }
 
+/**
+ * Whether a 202 body is the authentication step: it says `requires_authentication`
+ * and holds its details as a JSON object under `data`. Any other 202 is not an
+ * answer, so the HTTP layer throws it as an unconfirmed charge with status 202.
+ */
+function isAuthenticationStep(body: Record<string, unknown>): boolean {
+  const data = body.data;
+
+  return (
+    body.status === 'requires_authentication' &&
+    data !== null &&
+    typeof data === 'object' &&
+    !Array.isArray(data)
+  );
+}
+
 function toAuthenticationRequired(
   answer: RawAuthenticationRequired,
 ): ChargeTokenAuthenticationRequired {
-  const data = answer.data;
-
-  if (data === undefined) {
-    throw new GetpayinApiError('The authentication step came back without its details.', {
-      status: 202,
-      raw: answer,
-    });
-  }
+  const data = answer.data as NonNullable<RawAuthenticationRequired['data']>;
 
   return {
     requiresAuthentication: true,

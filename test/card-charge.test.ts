@@ -3,6 +3,7 @@ import { GetpayinClient } from '../src/client';
 import {
   GetpayinApiError,
   GetpayinChargeAlreadySubmittedError,
+  GetpayinChargeUnconfirmedError,
   GetpayinIdempotencyKeyError,
 } from '../src/errors';
 import type { FakeResponse } from './helpers';
@@ -179,15 +180,33 @@ describe('cards.charge asking for 3-D Secure', () => {
     ).rejects.toMatchObject({ field: 'authenticationChallenge' });
   });
 
-  it('throws a 202 that names no step as an API error', async () => {
+  it('throws a 202 that names no step as an unconfirmed charge', async () => {
     const { getpayin } = setup(() => ({
       status: 202,
       json: { success: false, message: 'Something else.' },
     }));
 
-    await expect(getpayin.cards.charge({ ...BASE, ...auth })).rejects.toBeInstanceOf(
-      GetpayinApiError,
-    );
+    const error = await getpayin.cards.charge({ ...BASE, ...auth }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(GetpayinChargeUnconfirmedError);
+    expect(error).toMatchObject({ status: 202 });
+  });
+
+  it.each([
+    ['null', { ...CHALLENGE, data: null }],
+    ['a string', { ...CHALLENGE, data: 'x' }],
+    ['a list', { ...CHALLENGE, data: [CHALLENGE.data] }],
+    ['missing', { success: false, status: 'requires_authentication' }],
+  ])('throws a 202 step whose data is %s as an unconfirmed charge', async (_label, json) => {
+    const { getpayin, calls } = setup(() => ({ status: 202, json }));
+
+    const error = await getpayin.cards
+      .charge({ ...BASE, ...auth }, { idempotencyKey: 'k-1' })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(GetpayinChargeUnconfirmedError);
+    expect(error).toMatchObject({ status: 202 });
+    expect(calls).toHaveLength(1);
   });
 });
 
