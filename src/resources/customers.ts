@@ -98,7 +98,14 @@ export class Customers {
     return mapPage(answer, toCustomer);
   }
 
-  /** Create a customer (`POST /api/v2/integration/customers`). */
+  /**
+   * Create a customer (`POST /api/v2/integration/customers`).
+   *
+   * Pass `idempotencyKey` to make a retry of your own safe: the same key with the
+   * same request returns the first customer, and with a different request it is
+   * refused with {@link GetpayinIdempotencyKeyError}. Without one the SDK makes a
+   * key for the call and reuses it when it retries after a timeout or a 5xx.
+   */
   async create(params: CreateCustomerParams, overrides?: RequestOverrides): Promise<Customer> {
     return toCustomer(await this.records.create<RawCustomer>(writeFields(params), overrides));
   }

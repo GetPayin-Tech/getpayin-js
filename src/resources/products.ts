@@ -98,6 +98,11 @@ export class Products {
   /**
    * Create a product (`POST /api/v2/integration/products`). `price` is an integer
    * in minor units: `12345` is 123.45, and it is never converted.
+   *
+   * Pass `idempotencyKey` to make a retry of your own safe: the same key with the
+   * same request returns the first product, and with a different request it is
+   * refused with {@link GetpayinIdempotencyKeyError}. Without one the SDK makes a
+   * key for the call and reuses it when it retries after a timeout or a 5xx.
    */
   async create(params: CreateProductParams, overrides?: RequestOverrides): Promise<Product> {
     assertPrice(params.price);

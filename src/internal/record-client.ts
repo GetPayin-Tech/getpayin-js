@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { ResolvedConfig } from '../config';
 import { GetpayinValidationError } from '../errors';
 import { execute } from '../http';
@@ -67,10 +68,20 @@ export class RecordClient {
     });
   }
 
+  /**
+   * Create a record. Every create carries an `Idempotency-Key`: the caller's, or
+   * one made here when the caller gave none or a blank one. The key is chosen
+   * once per call and the HTTP layer sends the same one on every retry, so a
+   * create that timed out and is repeated returns the first record instead of
+   * making a second. It also makes the call safe for the SDK to retry.
+   */
   async create<T>(
     fields: Readonly<Record<string, SignableValue>>,
     overrides?: RequestOverrides,
   ): Promise<T> {
+    const given = overrides?.idempotencyKey;
+    const idempotencyKey = given !== undefined && given.trim() !== '' ? given : randomUUID();
+
     return execute<T>(this.config, {
       method: 'POST',
       path: this.path(),
@@ -81,7 +92,7 @@ export class RecordClient {
         this.config.publicToken,
         this.config.hashToken,
       ),
-      idempotencyKey: overrides?.idempotencyKey,
+      idempotencyKey,
       signal: overrides?.signal,
     });
   }

@@ -27,8 +27,13 @@ export type StoredCredentialInitiator = 'merchant' | 'customer';
  *   kind of integration you have.
  * - `payments.refund` and `recurring.create`: a key or reference reused with
  *   different terms is refused with 409 (`GetpayinConflictError`).
- * - A key makes a request safe for the SDK to retry on a timeout or a 5xx. Calls
- *   with no key are never retried, because a charge must not be repeated.
+ * - `products.create` and `customers.create`: the same key with the same request
+ *   returns the first record. With a different request it is always refused with
+ *   422 under `idempotency_key` (`GetpayinIdempotencyKeyError`). Left out, the SDK
+ *   makes a key for the call and reuses it on every retry, so a create that timed
+ *   out is retried without making a second record.
+ * - A key makes a request safe for the SDK to retry on a timeout or a 5xx. A
+ *   payment with no key is never retried, because a charge must not be repeated.
  */
 export interface RequestOverrides {
   idempotencyKey?: string;
