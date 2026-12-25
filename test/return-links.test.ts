@@ -185,14 +185,20 @@ describe('ReturnLinks.verify refusals', () => {
     expect(links.isValid(`${paid.url}&state=a&state=b`, { context: 'redirect' })).toBe(false);
   });
 
-  it('refuses a version 1 link whose core fields have a forged shape', () => {
-    const signed = buildSignature(['1', '4512', 'PAID', 'Payment successful', '1057'], HASH);
-    const forged =
-      'https://shop.example.com/return?success=&invoice_id=14512&invoice_status=PAID' +
-      `&message=Payment+successful1057&signature=${encodeURIComponent(signed)}`;
+  it('refuses a version 1 link whose success is not 0 or 1', () => {
+    const v1 = (success: string): string =>
+      'https://shop.example.com/return?' +
+      new URLSearchParams({
+        success,
+        invoice_id: '4512',
+        invoice_status: 'PAID',
+        message: 'Payment successful',
+        signature: buildSignature([success, '4512', 'PAID', 'Payment successful'], HASH),
+      }).toString();
+    const options = { context: 'redirect', requireSignatureV2: false } as const;
 
-    expect(buildSignature(['', '14512', 'PAID', 'Payment successful1057'], HASH)).toBe(signed);
-    expect(links.isValid(forged, { context: 'redirect' })).toBe(false);
+    expect(links.isValid(v1('1'), options)).toBe(true);
+    expect(links.isValid(v1('2'), options)).toBe(false);
   });
 
   it('does not treat parameters outside the signatures as verified', () => {
