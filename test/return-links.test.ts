@@ -112,6 +112,52 @@ describe('ReturnLinks.verify against links the server built', () => {
     ).toThrow(GetpayinSignatureError);
   });
 
+  it('reads a bare query that holds a "://" in a value as a query', () => {
+    const testCase = linkFor('redirect, paid, with an auth code');
+    const query = `${testCase.url.slice(testCase.url.indexOf('?') + 1)}&next=http://x`;
+
+    expect(links.verify(query, { context: 'redirect' }).success).toBe(true);
+  });
+
+  it('refuses a raw "?" inside a bare query', () => {
+    const testCase = linkFor('redirect, paid, with an auth code');
+    const query = testCase.url.slice(testCase.url.indexOf('?') + 1);
+
+    expect(() => links.verify(`junk?${query}`, { context: 'redirect' })).toThrow(
+      GetpayinSignatureError,
+    );
+  });
+
+  it('refuses a second raw "?" in a full link', () => {
+    const testCase = linkFor('redirect, paid, with an auth code');
+
+    expect(() => links.verify(`${testCase.url}&x=?y`, { context: 'redirect' })).toThrow(
+      GetpayinSignatureError,
+    );
+  });
+
+  it.each(['full link', 'bare query', 'path'])('refuses a raw "#" in a %s', (form) => {
+    const testCase = linkFor('redirect, paid, with an auth code');
+    const query = testCase.url.slice(testCase.url.indexOf('?') + 1);
+    const input = { 'full link': testCase.url, 'bare query': query, path: `/return?${query}` }[
+      form
+    ];
+
+    expect(() => links.verify(`${input}#frag`, { context: 'redirect' })).toThrow(
+      GetpayinSignatureError,
+    );
+    expect(() => links.verify(`${input}&x=a#b`, { context: 'redirect' })).toThrow(
+      GetpayinSignatureError,
+    );
+  });
+
+  it('accepts a path link', () => {
+    const testCase = linkFor('redirect, paid, with an auth code');
+    const query = testCase.url.slice(testCase.url.indexOf('?') + 1);
+
+    expect(links.isValid(`/return?${query}`, { context: 'redirect' })).toBe(true);
+  });
+
   it('ignores parameters the merchant put on its own return address', () => {
     const testCase = linkFor('redirect, paid, with an auth code');
 

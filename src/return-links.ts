@@ -328,12 +328,7 @@ export class ReturnLinks {
     }
 
     if (typeof link === 'string') {
-      const withoutFragment = link.split('#', 1)[0] ?? '';
-      const query = withoutFragment.includes('?')
-        ? withoutFragment.slice(withoutFragment.indexOf('?') + 1)
-        : withoutFragment;
-
-      return [...new URLSearchParams(query).entries()];
+      return [...new URLSearchParams(this.queryOf(link)).entries()];
     }
 
     const pairs: Array<[string, string]> = [];
@@ -355,5 +350,32 @@ export class ReturnLinks {
     }
 
     return pairs;
+  }
+
+  /**
+   * The query string of a string input. A URL (`scheme://…`) or a path (`/…`) has
+   * its query after the first `?`; anything else is the query itself. A raw `#` is
+   * refused in every form, because a browser never sends a fragment to a server and
+   * the server percent-encodes `#` inside a value, so a link that has one was not
+   * taken from a request. A raw `?` inside a bare query is refused for the same
+   * reason: the server encodes it.
+   */
+  private queryOf(link: string): string {
+    if (link.includes('#')) {
+      throw new GetpayinSignatureError('Return link contains a "#" fragment.');
+    }
+
+    const isAddress = /^[a-z][a-z0-9+.-]*:\/\//i.test(link) || link.startsWith('/');
+    const query = isAddress ? link.slice(link.indexOf('?') + 1) : link;
+
+    if (isAddress && !link.includes('?')) {
+      return '';
+    }
+
+    if (query.includes('?')) {
+      throw new GetpayinSignatureError('Return link query contains a raw "?".');
+    }
+
+    return query;
   }
 }
