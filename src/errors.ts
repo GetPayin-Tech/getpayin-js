@@ -179,7 +179,9 @@ export class GetpayinChargeAlreadySubmittedError extends GetpayinOutcomeUnknownE
  * Thrown when `vcc.charge` is answered with 422 `charge_unconfirmed`
  * (`unconfirmed: true`). The bank never answered, or an earlier attempt for the
  * same card and amount is still unanswered, so the card may already have been
- * charged. It is not a decline.
+ * charged. It is not a decline. It is also thrown, with the real status, when
+ * `cards.charge`, `cards.completeAuthentication` or `vcc.charge` gets a 2xx
+ * answer whose body is not a JSON object.
  *
  * Treat the outcome as unknown. Check the payment against your own records or
  * wait for its webhook before you charge again. The SDK never retries this

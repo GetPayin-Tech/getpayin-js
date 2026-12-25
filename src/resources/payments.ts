@@ -34,11 +34,16 @@ export class Payments {
 
   /**
    * Void a paid invoice (`POST /api/integration/void`). Never retried: the API
-   * does not read an `Idempotency-Key` here, so a replay could act twice.
+   * does not read an `Idempotency-Key` here, so a replay could act twice. A 2xx
+   * answer whose body is not a JSON object throws {@link GetpayinApiError} that
+   * says the outcome is unknown: check the invoice with
+   * {@link Payments.checkStatus} before you send it again.
    */
   async void(params: InvoiceRef, overrides?: SignalOverride): Promise<PaymentResult> {
     return this.mapPayment(
-      await this.send<RawPayment, InvoiceRef>(PAYMENT_VOID, params, overrides),
+      await this.send<RawPayment, InvoiceRef>(PAYMENT_VOID, params, overrides, {
+        unreadableAnswer: 'outcome',
+      }),
     );
   }
 
@@ -57,24 +62,33 @@ export class Payments {
    * Capture an authorized invoice (`POST /api/integration/settle`). Never
    * retried: the API does not read an `Idempotency-Key` here, so a replay after
    * a lost answer could capture twice. If the answer is lost, call
-   * {@link Payments.checkStatus} before you capture again.
+   * {@link Payments.checkStatus} before you capture again. A 2xx answer whose body
+   * is not a JSON object throws {@link GetpayinApiError} that says the outcome is
+   * unknown: check the invoice the same way.
    */
   async settle(params: AmountParams, overrides?: SignalOverride): Promise<PaymentResult> {
     return this.mapPayment(
-      await this.send<RawPayment, AmountParams>(PAYMENT_SETTLE, params, overrides),
+      await this.send<RawPayment, AmountParams>(PAYMENT_SETTLE, params, overrides, {
+        unreadableAnswer: 'outcome',
+      }),
     );
   }
 
   /**
    * Reverse an authorization hold (`POST /api/integration/reverse-authorization`).
-   * Never retried: the API does not read an `Idempotency-Key` here.
+   * Never retried: the API does not read an `Idempotency-Key` here. A 2xx answer
+   * whose body is not a JSON object throws {@link GetpayinApiError} that says the
+   * outcome is unknown: check the invoice with {@link Payments.checkStatus}
+   * before you send it again.
    */
   async reverseAuthorization(
     params: InvoiceRef,
     overrides?: SignalOverride,
   ): Promise<PaymentResult> {
     return this.mapPayment(
-      await this.send<RawPayment, InvoiceRef>(PAYMENT_REVERSE_AUTHORIZATION, params, overrides),
+      await this.send<RawPayment, InvoiceRef>(PAYMENT_REVERSE_AUTHORIZATION, params, overrides, {
+        unreadableAnswer: 'outcome',
+      }),
     );
   }
 
@@ -95,7 +109,7 @@ export class Payments {
     spec: EndpointSpec<P>,
     params: P,
     overrides?: RequestOverrides,
-    transport?: { replaySafe?: boolean },
+    transport?: { replaySafe?: boolean; unreadableAnswer?: 'outcome' },
   ): Promise<T> {
     const body = buildSignedBody(spec, params, this.config.publicToken, this.config.hashToken);
 
@@ -106,6 +120,7 @@ export class Payments {
       idempotencyKey: spec.idempotent === true ? overrides?.idempotencyKey : undefined,
       signal: overrides?.signal,
       replaySafe: transport?.replaySafe,
+      unreadableAnswer: transport?.unreadableAnswer,
     });
   }
 

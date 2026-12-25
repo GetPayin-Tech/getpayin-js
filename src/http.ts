@@ -28,6 +28,11 @@ import { VERSION } from './version';
  * - `acceptStatuses`: HTTP statuses, other than 2xx, whose body is an answer and
  *   not an error: it resolves with the whole body, unparsed into `data`. A charge
  *   that waits for the payer to authenticate answers 202 with `success: false`.
+ * - `unreadableAnswer`: what a 2xx answer whose body is not a JSON object means.
+ *   `'charge'` throws {@link GetpayinChargeUnconfirmedError}, for a call that may
+ *   have charged a card; `'outcome'` throws {@link GetpayinApiError}, for a call
+ *   that may have changed an invoice. Both say the outcome is unknown. Unset, the
+ *   body is returned as it came.
  */
 export interface RequestOptions {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
@@ -39,6 +44,7 @@ export interface RequestOptions {
   replaySafe?: boolean;
   envelope?: boolean;
   acceptStatuses?: readonly number[];
+  unreadableAnswer?: 'charge' | 'outcome';
 }
 
 const RETRY_MAX_DELAY_MS = 8_000;
@@ -265,11 +271,7 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
   const rawText = await response.text().catch(() => '');
   const parsed = safeJsonParse(rawText);
 
-  if (
-    options.acceptStatuses?.includes(response.status) === true &&
-    parsed !== null &&
-    typeof parsed === 'object'
-  ) {
+  if (options.acceptStatuses?.includes(response.status) === true && isJsonObject(parsed)) {
     return parsed as T;
   }
 
@@ -280,6 +282,10 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
       rawText,
       parseRetryAfter(response.headers.get('Retry-After')),
     );
+  }
+
+  if (options.unreadableAnswer !== undefined && !isJsonObject(parsed)) {
+    throw toUnreadableAnswerError(options.unreadableAnswer, response.status, parsed ?? rawText);
   }
 
   if (options.envelope === true) {
@@ -340,6 +346,33 @@ function safeJsonParse(text: string): unknown {
   } catch {
     return text;
   }
+}
+
+function isJsonObject(parsed: unknown): boolean {
+  return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
+}
+
+/**
+ * The error for a 2xx answer that is not a JSON object. The server may have
+ * acted on the request, so the message says the outcome is unknown. It carries
+ * the real status, and a 2xx is never retried.
+ */
+function toUnreadableAnswerError(
+  kind: 'charge' | 'outcome',
+  status: number,
+  raw: unknown,
+): GetpayinApiError {
+  if (kind === 'charge') {
+    return new GetpayinChargeUnconfirmedError(
+      `The API answered ${status} with a body that is not a JSON object, so the outcome of the charge is unknown and it may have gone through. Check your records or wait for the webhook before you charge again.`,
+      { status, raw },
+    );
+  }
+
+  return new GetpayinApiError(
+    `The API answered ${status} with a body that is not a JSON object, so the outcome is unknown and the request may have been applied. Check the invoice with checkStatus or wait for the webhook before you send it again.`,
+    { status, raw },
+  );
 }
 
 function isFailureEnvelope(parsed: unknown): boolean {
