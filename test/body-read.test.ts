@@ -102,6 +102,49 @@ describe('reading the response body', () => {
     expect(calls.keys).toEqual(['key-2', 'key-2']);
   });
 
+  it('carries the received status and names it when the body was cut off', async () => {
+    const { fetch } = fetchWithBody(201, cutOff);
+
+    const error = await execute(fakeConfig({ fetch, maxRetries: 0 }), {
+      method: 'POST',
+      path: '/x',
+      body: {},
+    }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(GetpayinConnectionError);
+    expect((error as GetpayinConnectionError).status).toBe(201);
+    expect((error as Error).message).toContain('answered 201 but the body was cut off');
+  });
+
+  it('carries the received status when the body stalls past the timeout', async () => {
+    const { fetch } = fetchWithBody(200, stalled);
+
+    const error = await execute(fakeConfig({ fetch, timeoutMs: 30, maxRetries: 0 }), {
+      method: 'POST',
+      path: '/x',
+      body: {},
+    }).catch((e: unknown) => e);
+
+    expect((error as GetpayinConnectionError).status).toBe(200);
+    expect((error as Error).message).toContain(
+      'timed out after 30ms after the server answered 200',
+    );
+  });
+
+  it('leaves status undefined when no response arrived', async () => {
+    const fetch: FetchLike = () => Promise.reject(new TypeError('fetch failed'));
+
+    const error = await execute(fakeConfig({ fetch, maxRetries: 0 }), {
+      method: 'POST',
+      path: '/x',
+      body: {},
+    }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(GetpayinConnectionError);
+    expect((error as GetpayinConnectionError).status).toBeUndefined();
+    expect((error as Error).message).toBe('Request to /x failed.');
+  });
+
   it('never retries an unkeyed write whose body was cut off', async () => {
     const { fetch, calls } = fetchWithBody(200, cutOff);
 

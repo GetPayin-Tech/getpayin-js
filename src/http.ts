@@ -278,10 +278,19 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
 
   let response: FetchResponse;
   let rawText: string;
+  let answeredStatus: number | undefined;
 
   try {
     const answer = await raceAbort(
-      readAnswer(config, url, { method: options.method, headers, body }, controller.signal),
+      readAnswer(
+        config,
+        url,
+        { method: options.method, headers, body },
+        controller.signal,
+        (status) => {
+          answeredStatus = status;
+        },
+      ),
       controller.signal,
     );
     response = answer.response;
@@ -289,12 +298,15 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
   } catch (error) {
     if (controller.signal.aborted && !options.signal?.aborted) {
       throw new GetpayinConnectionError(
-        `Request to ${options.path} timed out after ${config.timeoutMs}ms.`,
-        { cause: error },
+        `Request to ${options.path} timed out after ${config.timeoutMs}ms${answeredSuffix(answeredStatus)}.`,
+        { cause: error, status: answeredStatus },
       );
     }
 
-    throw new GetpayinConnectionError(`Request to ${options.path} failed.`, { cause: error });
+    throw new GetpayinConnectionError(failureMessage(options, answeredStatus), {
+      cause: error,
+      status: answeredStatus,
+    });
   } finally {
     clearTimeout(timer);
     options.signal?.removeEventListener('abort', onAbort);
@@ -383,6 +395,27 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
 }
 
 /**
+ * The message for a request that failed without a timeout: a plain failure, a
+ * caller abort after the server answered, or a body cut off after the headers.
+ */
+function failureMessage(options: RequestOptions, status: number | undefined): string {
+  if (status === undefined) {
+    return `Request to ${options.path} failed.`;
+  }
+
+  if (options.signal?.aborted) {
+    return `Request to ${options.path} failed after the server answered ${status}.`;
+  }
+
+  return `Request to ${options.path} answered ${status} but the body was cut off, so a write may have been applied.`;
+}
+
+/** The clause that says the server had already answered when the body read timed out. */
+function answeredSuffix(status: number | undefined): string {
+  return status === undefined ? '' : ` after the server answered ${status}`;
+}
+
+/**
  * Send the request and read the whole body. The signal goes to `fetch`, but a
  * custom `fetch` or a body stream may ignore it, so the caller races this
  * against the signal.
@@ -392,8 +425,10 @@ async function readAnswer(
   url: string,
   init: { method: string; headers: Record<string, string>; body: string | undefined },
   signal: AbortSignal,
+  onHeaders: (status: number) => void,
 ): Promise<{ response: FetchResponse; rawText: string }> {
   const response = await config.fetch(url, { ...init, signal });
+  onHeaders(response.status);
   const rawText = await response.text();
 
   return { response, rawText };

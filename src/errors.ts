@@ -231,13 +231,23 @@ export class GetpayinSignatureError extends GetpayinError {
 }
 
 /**
- * Thrown when the request never produced an HTTP response — a network failure,
- * DNS error, or the configured timeout elapsing before the server replied.
+ * Thrown when the request did not complete: a network failure, DNS error, or the
+ * configured timeout elapsing before the server replied, or a body that could not
+ * be read to the end.
+ *
+ * `status` is set only when the response headers arrived and the body then failed
+ * (cut off, or stalled past the timeout): it is the HTTP status the server sent,
+ * and the message names it. The body was never read, so the status may be a
+ * success on a write that took effect. With no response at all, `status` is
+ * undefined.
  */
 export class GetpayinConnectionError extends GetpayinError {
-  constructor(message: string, options?: { cause?: unknown }) {
+  readonly status?: number;
+
+  constructor(message: string, options?: { cause?: unknown; status?: number }) {
     super(message, options);
     this.name = 'GetpayinConnectionError';
+    this.status = options?.status;
   }
 }
 
