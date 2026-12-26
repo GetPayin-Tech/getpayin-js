@@ -190,6 +190,7 @@ describe('cards.charge asking for 3-D Secure', () => {
 
     expect(error).toBeInstanceOf(GetpayinChargeUnconfirmedError);
     expect(error).toMatchObject({ status: 202 });
+    expect((error as Error).message).toContain('answered 202 without asking for authentication');
   });
 
   it.each([
@@ -197,6 +198,13 @@ describe('cards.charge asking for 3-D Secure', () => {
     ['a string', { ...CHALLENGE, data: 'x' }],
     ['a list', { ...CHALLENGE, data: [CHALLENGE.data] }],
     ['missing', { success: false, status: 'requires_authentication' }],
+    ['empty', { ...CHALLENGE, data: {} }],
+    [
+      'without a step_up_url',
+      { ...CHALLENGE, data: { ...CHALLENGE.data, step_up_url: undefined } },
+    ],
+    ['with a null access_token', { ...CHALLENGE, data: { ...CHALLENGE.data, access_token: null } }],
+    ['with an object card_token', { ...CHALLENGE, data: { ...CHALLENGE.data, card_token: {} } }],
   ])('throws a 202 step whose data is %s as an unconfirmed charge', async (_label, json) => {
     const { getpayin, calls } = setup(() => ({ status: 202, json }));
 
@@ -206,6 +214,9 @@ describe('cards.charge asking for 3-D Secure', () => {
 
     expect(error).toBeInstanceOf(GetpayinChargeUnconfirmedError);
     expect(error).toMatchObject({ status: 202 });
+    expect((error as Error).message).toContain(
+      'answered 202 asking for authentication without its details',
+    );
     expect(calls).toHaveLength(1);
   });
 });

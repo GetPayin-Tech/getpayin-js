@@ -308,20 +308,38 @@ function toChargeResult(data: RawTokenCharge): ChargeTokenResult {
   };
 }
 
+const AUTHENTICATION_STEP_FIELDS = [
+  'invoice_id',
+  'card_token',
+  'step_up_url',
+  'access_token',
+  'authentication_transaction_id',
+] as const;
+
 /**
  * Whether a 202 body is the authentication step: it says `requires_authentication`
- * and holds its details as a JSON object under `data`. Any other 202 is not an
+ * and holds its details as a JSON object under `data`, with `invoice_id`,
+ * `card_token`, `step_up_url`, `access_token` and `authentication_transaction_id`
+ * all present and not null, as the server always sends them. Any other 202 is not an
  * answer, so the HTTP layer throws it as an unconfirmed charge with status 202.
  */
 function isAuthenticationStep(body: Record<string, unknown>): boolean {
   const data = body.data;
 
-  return (
-    body.status === 'requires_authentication' &&
-    data !== null &&
-    typeof data === 'object' &&
-    !Array.isArray(data)
-  );
+  if (
+    body.status !== 'requires_authentication' ||
+    data === null ||
+    typeof data !== 'object' ||
+    Array.isArray(data)
+  ) {
+    return false;
+  }
+
+  return AUTHENTICATION_STEP_FIELDS.every((field) => {
+    const value = (data as Record<string, unknown>)[field];
+
+    return typeof value === 'string' || typeof value === 'number';
+  });
 }
 
 function toAuthenticationRequired(

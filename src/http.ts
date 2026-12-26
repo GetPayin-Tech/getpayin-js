@@ -333,7 +333,10 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
       unreadable,
       response.status,
       parsed ?? rawText,
-      'without asking for authentication',
+      isJsonObject(parsed) &&
+        (parsed as Record<string, unknown>).status === 'requires_authentication'
+        ? 'asking for authentication without its details'
+        : 'without asking for authentication',
     );
   }
 
