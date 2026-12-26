@@ -312,6 +312,15 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
     throw toUnreadableAnswerError(unreadable, response.status, parsed ?? rawText);
   }
 
+  if (
+    response.ok &&
+    isFailureEnvelope(parsed) &&
+    unreadable !== undefined &&
+    unreadable !== 'read'
+  ) {
+    throw toUnreadableAnswerError(unreadable, response.status, parsed, 'with success set to false');
+  }
+
   if (!response.ok || isFailureEnvelope(parsed)) {
     throw toApiError(
       response.status,
@@ -460,34 +469,33 @@ function hasData(parsed: unknown, kind: UnreadableKind, envelope: boolean): bool
 }
 
 /**
- * The error for a 2xx answer that is not a JSON object holding a `data` object.
- * A charge or an invoice action may have taken effect, so the message says the
- * outcome is unknown. Every one carries the real status, and a 2xx is never
- * retried.
+ * The error for a 2xx answer that cannot be taken as the call's result: a body
+ * that is not a JSON object holding a `data` object (the default `reason`), or
+ * one the caller names. A charge or an invoice action may have taken effect, so
+ * the message says the outcome is unknown. Every one carries the real status, and
+ * a 2xx is never retried.
  */
 function toUnreadableAnswerError(
   kind: UnreadableKind,
   status: number,
   raw: unknown,
+  reason = 'with a body that is not a JSON object holding a data object',
 ): GetpayinApiError {
   if (kind === 'charge') {
     return new GetpayinChargeUnconfirmedError(
-      `The API answered ${status} with a body that is not a JSON object holding a data object, so the outcome of the charge is unknown and it may have gone through. Check your records or wait for the webhook before you charge again.`,
+      `The API answered ${status} ${reason}, so the outcome of the charge is unknown and it may have gone through. Check your records or wait for the webhook before you charge again.`,
       { status, raw },
     );
   }
 
   if (kind === 'outcome') {
     return new GetpayinOutcomeUnknownError(
-      `The API answered ${status} with a body that is not a JSON object holding a data object, so the outcome is unknown and the request may have been applied. Check the invoice with checkStatus or wait for the webhook before you send it again.`,
+      `The API answered ${status} ${reason}, so the outcome is unknown and the request may have been applied. Check the invoice with checkStatus or wait for the webhook before you send it again.`,
       { status, raw },
     );
   }
 
-  return new GetpayinApiError(
-    `The API answered ${status} with a body that is not a JSON object holding a data object.`,
-    { status, raw },
-  );
+  return new GetpayinApiError(`The API answered ${status} ${reason}.`, { status, raw });
 }
 
 function isFailureEnvelope(parsed: unknown): boolean {
