@@ -15,7 +15,7 @@ const CHARGED = {
   data: {
     invoice_id: 5,
     invoice_number: 'INV-5',
-    amount: 246.9,
+    amount: 24690,
     currency: 'USD',
     paid_status: 'PAID',
   },

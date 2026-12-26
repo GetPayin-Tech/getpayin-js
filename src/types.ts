@@ -287,6 +287,11 @@ export type VccChargeParams = VccChargeBase & VccChargeAmount;
 export interface VccChargeResult {
   invoiceId: number;
   invoiceNumber: string;
+  /**
+   * The invoice total as an integer in minor units of `currency` (`10000` is 100.00
+   * for a two-decimal currency), unlike the `price` you send, which is in major
+   * units. The SDK returns it as the server sent it, without converting.
+   */
   amount: number;
   currency: string;
   paidStatus: string;
@@ -425,6 +430,11 @@ export interface ChargeTokenResult {
   requiresAuthentication: false;
   invoiceId: number;
   invoiceNumber: string;
+  /**
+   * The invoice total as an integer in minor units of `currency` (`10000` is 100.00
+   * for a two-decimal currency), unlike the `price` you send, which is in major
+   * units. The SDK returns it as the server sent it, without converting.
+   */
   amount: number;
   currency: string;
   paidStatus: string;
