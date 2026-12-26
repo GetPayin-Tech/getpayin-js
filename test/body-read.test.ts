@@ -239,3 +239,57 @@ describe('a body read that ignores the abort signal', () => {
     expect(calls.count).toBe(1);
   });
 });
+
+/**
+ * A custom `fetch` that never answers and never looks at the abort signal, so
+ * no headers ever arrive and only the SDK's own race can end the wait.
+ */
+function silentFetch(): { fetch: FetchLike; calls: { count: number } } {
+  const calls = { count: 0 };
+
+  const fetch: FetchLike = () => {
+    calls.count++;
+
+    return new Promise(() => undefined);
+  };
+
+  return { fetch, calls };
+}
+
+describe('a caller abort and a fetch that never answers', () => {
+  it('carries the status when the caller aborts after the headers arrived, and does not retry a keyed POST', async () => {
+    const { fetch, calls } = fetchWithBody(201, stalled);
+    const caller = new AbortController();
+    setTimeout(() => caller.abort(), 20);
+
+    const error = await execute(fakeConfig({ fetch, timeoutMs: 5_000, maxRetries: 2 }), {
+      method: 'POST',
+      path: '/x',
+      body: {},
+      idempotencyKey: 'key-3',
+      signal: caller.signal,
+    }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(GetpayinConnectionError);
+    expect((error as GetpayinConnectionError).status).toBe(201);
+    expect((error as Error).message).toBe('Request to /x failed after the server answered 201.');
+    expect(calls.count).toBe(1);
+  });
+
+  it('still times out when the fetch ignores the signal and never sends headers', async () => {
+    const { fetch, calls } = silentFetch();
+    const started = Date.now();
+
+    const error = await execute(fakeConfig({ fetch, timeoutMs: 50, maxRetries: 0 }), {
+      method: 'POST',
+      path: '/x',
+      body: {},
+    }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(GetpayinConnectionError);
+    expect((error as GetpayinConnectionError).status).toBeUndefined();
+    expect((error as Error).message).toContain('timed out after 50ms');
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(calls.count).toBe(1);
+  });
+});
