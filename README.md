@@ -665,8 +665,10 @@ On a charge or a payment action, a `2xx` answer the SDK cannot take as the
 result is an unknown outcome, handled by the call that got it, and always carries
 the real status. That covers a body that is not a JSON object holding a `data`
 object (not JSON, `{}`, `{"success":true}`, `data: null`, or a list), a body with
-`success: false`, a `data` object missing a field the server always sends, and, on
-`vcc.charge` and `cards.completeAuthentication`, a `202`:
+`success: false`, a `data` object missing a field the server always sends, a `202`
+on `vcc.charge` and `cards.completeAuthentication`, and a `202` on `cards.charge`
+that is not the authentication step (it does not say `requires_authentication`
+with its details in a `data` object):
 
 - `cards.charge`, `cards.completeAuthentication` and `vcc.charge` throw
   `GetpayinChargeUnconfirmedError`. The card may already be charged, so check your
@@ -674,9 +676,10 @@ object (not JSON, `{}`, `{"success":true}`, `data: null`, or a list), a body wit
 - `payments.settle`, `payments.void`, `payments.reverseAuthorization` and
   `payments.refund` throw `GetpayinOutcomeUnknownError`: call `payments.checkStatus`
   before you send the request again.
-- `payments.checkStatus`, the list calls and the get calls throw a plain
-  `GetpayinApiError` for a body that is not a JSON object holding a `data` object.
-  They do not check which fields `data` holds.
+- `payments.checkStatus` and the get calls throw a plain `GetpayinApiError` for a
+  body that is not a JSON object holding a `data` object. The list calls throw it
+  for a body that is not a JSON object holding a `data` list and a `meta` object.
+  None of them checks which fields the records hold.
 
 The fields checked are `invoice_id`, `invoice_number`, `amount`, `currency`,
 `paid_status` and `card_token` for `cards.charge` (201) and
