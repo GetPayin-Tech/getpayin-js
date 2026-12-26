@@ -40,7 +40,7 @@ export class Vcc {
    * charge again. A repeated charge can also throw {@link GetpayinChargeAlreadySubmittedError}.
    * A 2xx answer throws {@link GetpayinChargeUnconfirmedError} with the real status, for the
    * same reason, when its body is not a JSON object holding a `data` object, has
-   * `success: false`, or has a `data` object missing `invoice_id`, `invoice_number`, `amount`,
+   * a `success` other than `true`, or has a `data` object missing `invoice_id`, `invoice_number`, `amount`,
    * `currency` or `paid_status`, and for any 202, which the server never sends here.
    */
   async charge(params: VccChargeParams, overrides?: RequestOverrides): Promise<VccChargeResult> {
@@ -61,6 +61,7 @@ export class Vcc {
       signal: overrides?.signal,
       unreadableAnswer: 'charge',
       unexpectedStatuses: [202],
+      requireSuccess: true,
       requiredFields: ['invoice_id', 'invoice_number', 'amount', 'currency', 'paid_status'],
     });
 

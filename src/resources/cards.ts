@@ -157,7 +157,7 @@ export class Cards {
    * it were a transient failure.
    *
    * A 2xx answer whose body is not a JSON object holding a `data` object, has
-   * `success: false`, or has a `data` object missing `invoice_id`, `invoice_number`,
+   * a `success` other than `true`, or has a `data` object missing `invoice_id`, `invoice_number`,
    * `amount`, `currency`, `paid_status` or `card_token`, a 202 that is not the
    * authentication step (`success: false`, `status: 'requires_authentication'` and its
    * five details), and any other answer carrying `status: 'requires_authentication'`,
@@ -240,7 +240,8 @@ export class Cards {
    * failed authentication throws {@link GetpayinApiError} with status 422. The
    * call carries no idempotency key and the SDK does not retry it. A 2xx answer
    * whose body is not a JSON object holding a `data` object, has `success: false`,
-   * or has a `data` object missing one of the fields listed on {@link Cards.charge},
+   * or any `success` other than `true`, or has a `data` object missing one of the
+   * fields listed on {@link Cards.charge},
    * and any 202, throws {@link GetpayinChargeUnconfirmedError} with the real status:
    * the card may already be charged, so check your records or wait for the
    * webhook.
@@ -256,6 +257,7 @@ export class Cards {
       {
         unreadableAnswer: 'charge',
         requiredFields: TOKEN_CHARGE_FIELDS,
+        requireSuccess: true,
         unexpectedStatuses: [202],
       },
     );
@@ -280,6 +282,7 @@ export class Cards {
     transport?: {
       unreadableAnswer?: 'charge';
       requiredFields?: readonly string[];
+      requireSuccess?: boolean;
       unexpectedStatuses?: readonly number[];
     },
   ): Promise<T> {
@@ -288,6 +291,7 @@ export class Cards {
     return execute<T>(this.config, {
       unreadableAnswer: transport?.unreadableAnswer,
       requiredFields: transport?.requiredFields,
+      requireSuccess: transport?.requireSuccess,
       unexpectedStatuses: transport?.unexpectedStatuses,
       method: 'POST',
       path: spec.path,

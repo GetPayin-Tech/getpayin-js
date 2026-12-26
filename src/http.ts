@@ -45,6 +45,10 @@ export type UnreadableKind = 'charge' | 'outcome' | 'read';
  * - `requiredFields`: the fields the server always sends in `data` for this call.
  *   On a `'charge'` or `'outcome'` call, a `data` object missing one (absent or
  *   null) is that call's unknown-outcome error with the real status.
+ * - `requireSuccess`: the server always sends `success: true` with this call's answer.
+ *   On a `'charge'` or `'outcome'` call, a 2xx JSON object whose `success` is not
+ *   `true` (absent, `"1"`, `1`) is that call's unknown-outcome error with the real
+ *   status.
  * - `unexpectedStatuses`: 2xx statuses the server never answers this call with. On a
  *   `'charge'` or `'outcome'` call, one of them is that call's unknown-outcome error
  *   with the real status, whatever the body holds.
@@ -62,6 +66,7 @@ export interface RequestOptions {
   acceptBody?: (body: Record<string, unknown>) => boolean;
   unreadableAnswer?: UnreadableKind;
   requiredFields?: readonly string[];
+  requireSuccess?: boolean;
   unexpectedStatuses?: readonly number[];
 }
 
@@ -386,6 +391,21 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
       parsed,
       rawText,
       parseRetryAfter(response.headers.get('Retry-After')),
+    );
+  }
+
+  if (
+    options.requireSuccess === true &&
+    unreadable !== undefined &&
+    unreadable !== 'read' &&
+    isJsonObject(parsed) &&
+    (parsed as Record<string, unknown>).success !== true
+  ) {
+    throw toUnreadableAnswerError(
+      unreadable,
+      response.status,
+      parsed,
+      'without success set to true',
     );
   }
 
