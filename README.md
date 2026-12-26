@@ -242,9 +242,9 @@ await getpayin.cards.revoke({ cardToken: 'CRD-9a07' });
 ```
 
 The `amount` in the answer to `cards.charge` (and to `cards.completeAuthentication`)
-is the invoice total as an **integer in minor units** of `currency`: `10000` is
-100.00 for a two-decimal currency. The `price` you send is in major units, so a
-`price` of `'100.00'` comes back as `amount: 10000`. The SDK does not convert it.
+is the invoice total in hundredths of the currency's major unit (the `price` you
+send times 100), for every currency. On `cards.charge` it includes any fees your
+account passes on to the customer. The SDK returns it as the server sent it.
 
 The cardholder name and the billing address are optional: left out, the charge
 uses the customer stored with the card. If you send a `country`, a `US` or `CA`
@@ -906,14 +906,19 @@ Signatures are computed over the exact bytes sent on the wire. To avoid any
 floating-point ambiguity, **pass monetary amounts as strings** (e.g. `'10.50'`).
 Numbers are accepted and stringified, but strings give you full control.
 
-The `amount` in a charge answer (`cards.charge`, `cards.completeAuthentication`
-and `vcc.charge`) is also an integer in minor units of `currency`, unlike the
-`price` you send, which is in major units. The SDK returns it as the server sent
-it. A refund's `refundAmount` is in major units.
+Money in this SDK comes in two forms.
 
-Product prices are the exception: `price` is an **integer in minor units**
-(`12345` is 123.45) and the SDK refuses anything else. Money in statistics and in
-`recurring.payEarly` is in minor units too.
+Major units: the `price` you send on a charge or an invoice, and a refund's
+`refundAmount`.
+
+Hundredths or minor units, as integers: the `amount` in a charge answer
+(`cards.charge`, `cards.completeAuthentication` and `vcc.charge`) is the invoice
+total in hundredths of the currency's major unit (the `price` you send times 100),
+for every currency. On `cards.charge` it includes any fees your account passes on
+to the customer. The SDK returns it as the server sent it. A product `price` is
+also an **integer in minor units** (`12345` is 123.45) and the SDK refuses
+anything else. Money in statistics and in `recurring.payEarly` is in minor units
+too.
 
 ## API reference
 

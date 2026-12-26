@@ -288,9 +288,10 @@ export interface VccChargeResult {
   invoiceId: number;
   invoiceNumber: string;
   /**
-   * The invoice total as an integer in minor units of `currency` (`10000` is 100.00
-   * for a two-decimal currency), unlike the `price` you send, which is in major
-   * units. The SDK returns it as the server sent it, without converting.
+   * The invoice total in hundredths of the currency's major unit (the `price` you
+   * send times 100), for every currency. On `cards.charge` it includes any fees
+   * your account passes on to the customer. The SDK returns it as the server sent
+   * it, without converting.
    */
   amount: number;
   currency: string;
@@ -431,9 +432,10 @@ export interface ChargeTokenResult {
   invoiceId: number;
   invoiceNumber: string;
   /**
-   * The invoice total as an integer in minor units of `currency` (`10000` is 100.00
-   * for a two-decimal currency), unlike the `price` you send, which is in major
-   * units. The SDK returns it as the server sent it, without converting.
+   * The invoice total in hundredths of the currency's major unit (the `price` you
+   * send times 100), for every currency. On `cards.charge` it includes any fees
+   * your account passes on to the customer. The SDK returns it as the server sent
+   * it, without converting.
    */
   amount: number;
   currency: string;
