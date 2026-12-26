@@ -158,8 +158,10 @@ export class Cards {
    *
    * A 2xx answer whose body is not a JSON object holding a `data` object, has
    * `success: false`, or has a `data` object missing `invoice_id`, `invoice_number`,
-   * `amount`, `currency`, `paid_status` or `card_token`, and a 202 that is not
-   * `requires_authentication` with its details, throws
+   * `amount`, `currency`, `paid_status` or `card_token`, a 202 that is not the
+   * authentication step (`success: false`, `status: 'requires_authentication'` and its
+   * five details), and any other answer carrying `status: 'requires_authentication'`,
+   * throws
    * {@link GetpayinChargeUnconfirmedError} with the real status: the card may
    * already be charged, so check your records or wait for the webhook before you
    * charge again. The SDK never retries it.
@@ -198,7 +200,7 @@ export class Cards {
       requiredFields: TOKEN_CHARGE_FIELDS,
     });
 
-    if (answer.status === 'requires_authentication') {
+    if (isAuthenticationStep(answer as Record<string, unknown>)) {
       return toAuthenticationRequired(answer as RawAuthenticationRequired);
     }
 
@@ -317,16 +319,18 @@ const AUTHENTICATION_STEP_FIELDS = [
 ] as const;
 
 /**
- * Whether a 202 body is the authentication step: it says `requires_authentication`
- * and holds its details as a JSON object under `data`, with `invoice_id`,
- * `card_token`, `step_up_url`, `access_token` and `authentication_transaction_id`
- * all present and not null, as the server always sends them. Any other 202 is not an
- * answer, so the HTTP layer throws it as an unconfirmed charge with status 202.
+ * Whether a 202 body is the authentication step: `success` is `false`, `status` is
+ * `requires_authentication`, and `data` is a JSON object whose `invoice_id`,
+ * `card_token`, `step_up_url`, `access_token` and `authentication_transaction_id` are
+ * each a string or a number (null, booleans, objects and lists are refused), as the
+ * server always sends them. Any other 202 is not an answer, so the HTTP layer throws
+ * it as an unconfirmed charge with status 202.
  */
 function isAuthenticationStep(body: Record<string, unknown>): boolean {
   const data = body.data;
 
   if (
+    body.success !== false ||
     body.status !== 'requires_authentication' ||
     data === null ||
     typeof data !== 'object' ||

@@ -215,9 +215,57 @@ describe('cards.charge asking for 3-D Secure', () => {
     expect(error).toBeInstanceOf(GetpayinChargeUnconfirmedError);
     expect(error).toMatchObject({ status: 202 });
     expect((error as Error).message).toContain(
-      'answered 202 asking for authentication without its details',
+      'answered 202 asking for authentication without a valid authentication step',
     );
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe('cards.charge takes the authentication step only from the 202 the server sends', () => {
+  const auth = {
+    authenticationReferenceId: 'ref_9f2c',
+    authenticationReturnUrl: 'https://shop.example.com/3ds/return',
+  };
+
+  it('returns the real 202 step', async () => {
+    const { getpayin } = setup(() => ({ status: 202, json: CHALLENGE }));
+
+    const result = await getpayin.cards.charge({ ...BASE, ...auth });
+
+    expect(result).toMatchObject({ requiresAuthentication: true, invoiceId: 12 });
+  });
+
+  it.each([
+    ['a 202 with success true', 202, { ...CHALLENGE, success: true }],
+    ['a 202 without success', 202, { status: CHALLENGE.status, data: CHALLENGE.data }],
+    ['a 202 with success "0"', 202, { ...CHALLENGE, success: '0' }],
+    ['a 201 paid body', 201, { ...PAID, status: 'requires_authentication' }],
+    ['a 200 paid body', 200, { ...PAID, status: 'requires_authentication' }],
+    ['a 200 with the step and success true', 200, { ...CHALLENGE, success: true }],
+    ['a 201 with the step and success false', 201, CHALLENGE],
+  ])('throws %s as an unconfirmed charge with the real status', async (_label, status, json) => {
+    const { getpayin, calls } = setup(() => ({ status, json }));
+
+    const error = await getpayin.cards
+      .charge({ ...BASE, ...auth }, { idempotencyKey: 'k-1' })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(GetpayinChargeUnconfirmedError);
+    expect(error).toMatchObject({ status });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('says a paid-looking 201 asked for authentication without a valid step', async () => {
+    const { getpayin } = setup(() => ({
+      status: 201,
+      json: { ...PAID, status: 'requires_authentication' },
+    }));
+
+    const error = await getpayin.cards.charge({ ...BASE, ...auth }).catch((e: unknown) => e);
+
+    expect((error as Error).message).toContain(
+      'answered 201 asking for authentication without a valid authentication step',
+    );
   });
 });
 

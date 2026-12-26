@@ -324,6 +324,24 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
 
   const unreadable = options.unreadableAnswer ?? (options.method === 'GET' ? 'read' : undefined);
 
+  const asksForAuthentication =
+    isJsonObject(parsed) &&
+    (parsed as Record<string, unknown>).status === 'requires_authentication';
+
+  if (
+    unreadable === 'charge' &&
+    response.ok &&
+    asksForAuthentication &&
+    options.acceptStatuses !== undefined
+  ) {
+    throw toUnreadableAnswerError(
+      unreadable,
+      response.status,
+      parsed,
+      'asking for authentication without a valid authentication step',
+    );
+  }
+
   if (
     unreadable !== undefined &&
     response.ok &&
@@ -333,9 +351,8 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
       unreadable,
       response.status,
       parsed ?? rawText,
-      isJsonObject(parsed) &&
-        (parsed as Record<string, unknown>).status === 'requires_authentication'
-        ? 'asking for authentication without its details'
+      asksForAuthentication
+        ? 'asking for authentication without a valid authentication step'
         : 'without asking for authentication',
     );
   }
