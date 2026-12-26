@@ -18,6 +18,9 @@ import type {
   RequestOverrides,
 } from '../types';
 
+/** The `data` fields settle, void, reverse and refund always send, with `auth_code` and `refund_amount` optional. */
+const PAYMENT_FIELDS = ['invoice_id', 'paid_status'] as const;
+
 type SignalOverride = Pick<RequestOverrides, 'signal'>;
 
 interface RawPayment {
@@ -44,6 +47,7 @@ export class Payments {
     return this.mapPayment(
       await this.send<RawPayment, InvoiceRef>(PAYMENT_VOID, params, overrides, {
         unreadableAnswer: 'outcome',
+        requiredFields: PAYMENT_FIELDS,
       }),
     );
   }
@@ -59,6 +63,7 @@ export class Payments {
   async refund(params: AmountParams, overrides?: RequestOverrides): Promise<RefundResult> {
     const data = await this.send<RawRefund, AmountParams>(PAYMENT_REFUND, params, overrides, {
       unreadableAnswer: 'outcome',
+      requiredFields: PAYMENT_FIELDS,
     });
 
     return { ...this.mapPayment(data), refundAmount: data.refund_amount ?? null };
@@ -77,6 +82,7 @@ export class Payments {
     return this.mapPayment(
       await this.send<RawPayment, AmountParams>(PAYMENT_SETTLE, params, overrides, {
         unreadableAnswer: 'outcome',
+        requiredFields: PAYMENT_FIELDS,
       }),
     );
   }
@@ -95,6 +101,7 @@ export class Payments {
     return this.mapPayment(
       await this.send<RawPayment, InvoiceRef>(PAYMENT_REVERSE_AUTHORIZATION, params, overrides, {
         unreadableAnswer: 'outcome',
+        requiredFields: PAYMENT_FIELDS,
       }),
     );
   }
@@ -118,7 +125,11 @@ export class Payments {
     spec: EndpointSpec<P>,
     params: P,
     overrides?: RequestOverrides,
-    transport?: { replaySafe?: boolean; unreadableAnswer?: UnreadableKind },
+    transport?: {
+      replaySafe?: boolean;
+      unreadableAnswer?: UnreadableKind;
+      requiredFields?: readonly string[];
+    },
   ): Promise<T> {
     const body = buildSignedBody(spec, params, this.config.publicToken, this.config.hashToken);
 
@@ -130,6 +141,7 @@ export class Payments {
       signal: overrides?.signal,
       replaySafe: transport?.replaySafe,
       unreadableAnswer: transport?.unreadableAnswer,
+      requiredFields: transport?.requiredFields,
     });
   }
 

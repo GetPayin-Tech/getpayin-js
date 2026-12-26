@@ -42,6 +42,9 @@ export type UnreadableKind = 'charge' | 'outcome' | 'read';
  *   invoice; `'read'` throws a plain {@link GetpayinApiError}, for a call that
  *   changes nothing. Each carries the real status. Unset, a GET is `'read'` and
  *   any other call returns the body as it came.
+ * - `requiredFields`: the fields the server always sends in `data` for this call.
+ *   On a `'charge'` or `'outcome'` call, a `data` object missing one (absent or
+ *   null) is that call's unknown-outcome error with the real status.
  */
 export interface RequestOptions {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
@@ -55,6 +58,7 @@ export interface RequestOptions {
   acceptStatuses?: readonly number[];
   acceptBody?: (body: Record<string, unknown>) => boolean;
   unreadableAnswer?: UnreadableKind;
+  requiredFields?: readonly string[];
 }
 
 const RETRY_MAX_DELAY_MS = 8_000;
@@ -334,6 +338,17 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
     throw toUnreadableAnswerError(unreadable, response.status, parsed ?? rawText);
   }
 
+  const missing = unreadable === undefined ? [] : missingFields(parsed, options);
+
+  if (unreadable !== undefined && missing.length > 0) {
+    throw toUnreadableAnswerError(
+      unreadable,
+      response.status,
+      parsed,
+      `with a data object missing ${missing.join(', ')}`,
+    );
+  }
+
   if (options.envelope === true) {
     return parsed as T;
   }
@@ -466,6 +481,22 @@ function hasData(parsed: unknown, kind: UnreadableKind, envelope: boolean): bool
   }
 
   return isJsonObject(answer.data);
+}
+
+/**
+ * The `requiredFields` that the answer's `data` object lacks. A field that is
+ * absent or null counts as lacking; `0` and an empty string do not.
+ */
+function missingFields(parsed: unknown, options: RequestOptions): string[] {
+  const required = options.requiredFields;
+
+  if (required === undefined || !isJsonObject(parsed)) {
+    return [];
+  }
+
+  const data = (parsed as Record<string, unknown>).data as Record<string, unknown>;
+
+  return required.filter((field) => data[field] === undefined || data[field] === null);
 }
 
 /**

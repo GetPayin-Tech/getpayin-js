@@ -26,6 +26,19 @@ import type {
   SetupAuthenticationResult,
 } from '../types';
 
+/**
+ * The `data` fields `tokens/charge` (201) and `tokens/authentication/complete`
+ * always send. A `data` object missing one is an unknown outcome.
+ */
+const TOKEN_CHARGE_FIELDS = [
+  'invoice_id',
+  'invoice_number',
+  'amount',
+  'currency',
+  'paid_status',
+  'card_token',
+] as const;
+
 interface RawTokenization {
   tokenization_id: string;
   tokenization_url: string;
@@ -180,6 +193,7 @@ export class Cards {
       acceptStatuses: [202],
       acceptBody: isAuthenticationStep,
       unreadableAnswer: 'charge',
+      requiredFields: TOKEN_CHARGE_FIELDS,
     });
 
     if (answer.status === 'requires_authentication') {
@@ -234,7 +248,7 @@ export class Cards {
       CARD_AUTHENTICATION_COMPLETE,
       params,
       overrides,
-      { unreadableAnswer: 'charge' },
+      { unreadableAnswer: 'charge', requiredFields: TOKEN_CHARGE_FIELDS },
     );
 
     return toChargeResult(data);
@@ -254,12 +268,13 @@ export class Cards {
     spec: EndpointSpec<P>,
     params: P,
     overrides?: RequestOverrides,
-    transport?: { unreadableAnswer?: 'charge' },
+    transport?: { unreadableAnswer?: 'charge'; requiredFields?: readonly string[] },
   ): Promise<T> {
     const body = buildSignedBody(spec, params, this.config.publicToken, this.config.hashToken);
 
     return execute<T>(this.config, {
       unreadableAnswer: transport?.unreadableAnswer,
+      requiredFields: transport?.requiredFields,
       method: 'POST',
       path: spec.path,
       body,
