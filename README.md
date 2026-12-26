@@ -242,9 +242,10 @@ await getpayin.cards.revoke({ cardToken: 'CRD-9a07' });
 ```
 
 The `amount` in the answer to `cards.charge` (and to `cards.completeAuthentication`)
-is the invoice total in hundredths of the currency's major unit (the `price` you
-send times 100), for every currency. On `cards.charge` it includes any fees your
-account passes on to the customer. The SDK returns it as the server sent it.
+is the invoice total in hundredths of the currency's major unit, for every
+currency: the `price` you send times 100, or the total of the `items` (with
+`items`, `price` is refused). Both calls include any fees your account passes on
+to the customer. The SDK returns it as the server sent it.
 
 The cardholder name and the billing address are optional: left out, the charge
 uses the customer stored with the card. If you send a `country`, a `US` or `CA`
@@ -462,7 +463,7 @@ signed with the version 2 signature, which the SDK always sends.
 ```ts
 const beans = await getpayin.products.create({
   name: 'Coffee beans 1 kg',
-  price: 12345, // an integer in minor units: 123.45. Never a decimal.
+  price: 12345, // an integer in hundredths of the major unit: 123.45. Never a decimal.
   currency: 'USD',
   description: 'Whole beans',
   unit: 'Box', // the name of one of your units, in any case
@@ -908,17 +909,18 @@ Numbers are accepted and stringified, but strings give you full control.
 
 Money in this SDK comes in two forms.
 
-Major units: the `price` you send on a charge or an invoice, and a refund's
-`refundAmount`.
+Major units: the `price` you send on a charge, the `orderAmount` you send on an
+invoice, and the `amount` you send on `payments.settle` and `payments.refund`.
 
-Hundredths or minor units, as integers: the `amount` in a charge answer
+Hundredths of the major unit, as integers: the `amount` in a charge answer
 (`cards.charge`, `cards.completeAuthentication` and `vcc.charge`) is the invoice
-total in hundredths of the currency's major unit (the `price` you send times 100),
-for every currency. On `cards.charge` it includes any fees your account passes on
-to the customer. The SDK returns it as the server sent it. A product `price` is
-also an **integer in minor units** (`12345` is 123.45) and the SDK refuses
-anything else. Money in statistics and in `recurring.payEarly` is in minor units
-too.
+total in hundredths of the currency's major unit, for every currency: the `price`
+you send times 100, or the total of the `items`. `cards.charge` and
+`cards.completeAuthentication` include any fees your account passes on to the
+customer; `vcc.charge` adds none. The SDK returns it as the server sent it. A
+product `price`, and so the prices that `items` add up, is also an **integer in
+hundredths of the major unit** (`12345` is 123.45) and the SDK refuses anything
+else. Money in statistics and in `recurring.payEarly` is in minor units.
 
 ## API reference
 

@@ -97,7 +97,7 @@ export class Products {
 
   /**
    * Create a product (`POST /api/v2/integration/products`). `price` is an integer
-   * in minor units: `12345` is 123.45, and it is never converted.
+   * in hundredths of the major unit: `12345` is 123.45, and it is never converted.
    *
    * Pass `idempotencyKey` to make a retry of your own safe: the same key with the
    * same request returns the first product, and with a different request it is
@@ -252,7 +252,7 @@ function writeFields(params: UpdateProductParams): Record<string, string | numbe
 function assertPrice(price: number): void {
   if (!Number.isSafeInteger(price) || price < 0 || price > MAX_PRODUCT_PRICE) {
     throw new GetpayinValidationError(
-      `\`price\` must be a whole number of minor units from 0 to ${MAX_PRODUCT_PRICE}; 12345 is 123.45.`,
+      `\`price\` must be a whole number of hundredths of the major unit from 0 to ${MAX_PRODUCT_PRICE}; 12345 is 123.45.`,
       'price',
     );
   }

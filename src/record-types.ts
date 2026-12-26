@@ -70,8 +70,8 @@ export interface DeleteResult {
 }
 
 /**
- * Parameters for `products.create`. `price` is an integer in minor units (`12345`
- * is 123.45), 0 to 999999999999. `unit` is the name of one of your units, in any
+ * Parameters for `products.create`. `price` is an integer in hundredths of the major
+ * unit (`12345` is 123.45), 0 to 999999999999. `unit` is the name of one of your units, in any
  * case; an unknown one is refused. `images` is up to 8 HTTPS URLs. `externalReference`
  * is your own id, unique among your products.
  */
