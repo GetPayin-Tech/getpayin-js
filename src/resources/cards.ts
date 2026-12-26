@@ -156,8 +156,10 @@ export class Cards {
    * (`raw.reason_code` has its code). It has no invoice id; do not retry it as if
    * it were a transient failure.
    *
-   * A 2xx answer whose body is not a JSON object holding a `data` object, and a
-   * 202 that is not `requires_authentication` with its details, throws
+   * A 2xx answer whose body is not a JSON object holding a `data` object, has
+   * `success: false`, or has a `data` object missing `invoice_id`, `invoice_number`,
+   * `amount`, `currency`, `paid_status` or `card_token`, and a 202 that is not
+   * `requires_authentication` with its details, throws
    * {@link GetpayinChargeUnconfirmedError} with the real status: the card may
    * already be charged, so check your records or wait for the webhook before you
    * charge again. The SDK never retries it.
@@ -235,8 +237,9 @@ export class Cards {
    * {@link ChargeTokenAuthenticationRequired} answer once the payer is back. A
    * failed authentication throws {@link GetpayinApiError} with status 422. The
    * call carries no idempotency key and the SDK does not retry it. A 2xx answer
-   * whose body is not a JSON object holding a `data` object throws
-   * {@link GetpayinChargeUnconfirmedError}:
+   * whose body is not a JSON object holding a `data` object, has `success: false`,
+   * or has a `data` object missing one of the fields listed on {@link Cards.charge},
+   * and any 202, throws {@link GetpayinChargeUnconfirmedError} with the real status:
    * the card may already be charged, so check your records or wait for the
    * webhook.
    */

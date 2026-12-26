@@ -39,9 +39,10 @@ export class Payments {
   /**
    * Void a paid invoice (`POST /api/integration/void`). Never retried: the API
    * does not read an `Idempotency-Key` here, so a replay could act twice. A 2xx
-   * answer that is not a JSON object holding a `data` object throws
-   * {@link GetpayinOutcomeUnknownError} with the real status: check the invoice
-   * with {@link Payments.checkStatus} before you send it again.
+   * answer that is not a JSON object holding a `data` object, has `success: false`, or has a
+   * `data` object missing `invoice_id` or `paid_status` throws
+   * {@link GetpayinOutcomeUnknownError} with the real status: check the invoice with
+   * {@link Payments.checkStatus} before you send it again.
    */
   async void(params: InvoiceRef, overrides?: SignalOverride): Promise<PaymentResult> {
     return this.mapPayment(
@@ -56,9 +57,9 @@ export class Payments {
    * Refund a paid invoice, full or partial (`POST /api/integration/refund`).
    * Pass `idempotencyKey` to make retries safe: the API honors it here, and the
    * same key with different terms is refused with 409. A 2xx answer that is not a
-   * JSON object holding a `data` object throws
-   * {@link GetpayinOutcomeUnknownError} with the real status, and the SDK never
-   * retries it: check the invoice with {@link Payments.checkStatus}.
+   * JSON object holding a `data` object, has `success: false`, or has a `data` object missing
+   * `invoice_id` or `paid_status` throws {@link GetpayinOutcomeUnknownError} with the real
+   * status, and the SDK never retries it: check the invoice with {@link Payments.checkStatus}.
    */
   async refund(params: AmountParams, overrides?: RequestOverrides): Promise<RefundResult> {
     const data = await this.send<RawRefund, AmountParams>(PAYMENT_REFUND, params, overrides, {
@@ -74,9 +75,9 @@ export class Payments {
    * retried: the API does not read an `Idempotency-Key` here, so a replay after
    * a lost answer could capture twice. If the answer is lost, call
    * {@link Payments.checkStatus} before you capture again. A 2xx answer that is not
-   * a JSON object holding a `data` object throws
-   * {@link GetpayinOutcomeUnknownError} with the real status: check the invoice
-   * the same way.
+   * a JSON object holding a `data` object, has `success: false`, or has a `data` object missing
+   * `invoice_id` or `paid_status` throws {@link GetpayinOutcomeUnknownError} with the real
+   * status: check the invoice the same way.
    */
   async settle(params: AmountParams, overrides?: SignalOverride): Promise<PaymentResult> {
     return this.mapPayment(
@@ -90,9 +91,10 @@ export class Payments {
   /**
    * Reverse an authorization hold (`POST /api/integration/reverse-authorization`).
    * Never retried: the API does not read an `Idempotency-Key` here. A 2xx answer
-   * that is not a JSON object holding a `data` object throws
-   * {@link GetpayinOutcomeUnknownError} with the real status: check the invoice
-   * with {@link Payments.checkStatus} before you send it again.
+   * that is not a JSON object holding a `data` object, has `success: false`, or has a `data`
+   * object missing `invoice_id` or `paid_status` throws {@link GetpayinOutcomeUnknownError} with
+   * the real status: check the invoice with {@link Payments.checkStatus} before you send it
+   * again.
    */
   async reverseAuthorization(
     params: InvoiceRef,

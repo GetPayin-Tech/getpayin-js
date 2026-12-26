@@ -38,8 +38,10 @@ export class Vcc {
    * card and amount is still unanswered, the call throws {@link GetpayinChargeUnconfirmedError}:
    * the card may already be charged, so check your records or wait for the webhook before you
    * charge again. A repeated charge can also throw {@link GetpayinChargeAlreadySubmittedError}.
-   * A 2xx answer whose body is not a JSON object holding a `data` object throws
-   * {@link GetpayinChargeUnconfirmedError} with the real status, for the same reason.
+   * A 2xx answer throws {@link GetpayinChargeUnconfirmedError} with the real status, for the
+   * same reason, when its body is not a JSON object holding a `data` object, has
+   * `success: false`, or has a `data` object missing `invoice_id`, `invoice_number`, `amount`,
+   * `currency` or `paid_status`, and for any 202, which the server never sends here.
    */
   async charge(params: VccChargeParams, overrides?: RequestOverrides): Promise<VccChargeResult> {
     assertVccChargeParams(params);

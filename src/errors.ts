@@ -161,8 +161,9 @@ export class GetpayinIdempotencyKeyError extends GetpayinApiError {
  * of {@link GetpayinChargeUnconfirmedError} and
  * {@link GetpayinChargeAlreadySubmittedError}, and is thrown itself, with the
  * real status, when `settle`, `void`, `reverseAuthorization` or `refund` gets a
- * 2xx answer that is not a JSON object holding a `data` object. The request may
- * have been applied.
+ * 2xx answer that is not a JSON object holding a `data` object, has
+ * `success: false`, or has a `data` object missing a field the server always
+ * sends. The request may have been applied.
  *
  * Check the invoice with `payments.checkStatus` or wait for its webhook before
  * you send the request again. The SDK never retries any error in this family.
@@ -206,7 +207,9 @@ export class GetpayinChargeAlreadySubmittedError extends GetpayinOutcomeUnknownE
  * same card and amount is still unanswered, so the card may already have been
  * charged. It is not a decline. It is also thrown, with the real status, when
  * `cards.charge`, `cards.completeAuthentication` or `vcc.charge` gets a 2xx
- * answer that is not a JSON object holding a `data` object.
+ * answer that is not a JSON object holding a `data` object, has `success: false`,
+ * or has a `data` object missing a field the server always sends, and when
+ * `cards.completeAuthentication` or `vcc.charge` gets a 202.
  *
  * Treat the outcome as unknown. Check the payment against your own records or
  * wait for its webhook before you charge again. The SDK never retries this
