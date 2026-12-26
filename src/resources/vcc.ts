@@ -58,6 +58,7 @@ export class Vcc {
       idempotencyKey: overrides?.idempotencyKey,
       signal: overrides?.signal,
       unreadableAnswer: 'charge',
+      unexpectedStatuses: [202],
       requiredFields: ['invoice_id', 'invoice_number', 'amount', 'currency', 'paid_status'],
     });
 

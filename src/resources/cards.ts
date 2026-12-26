@@ -248,7 +248,11 @@ export class Cards {
       CARD_AUTHENTICATION_COMPLETE,
       params,
       overrides,
-      { unreadableAnswer: 'charge', requiredFields: TOKEN_CHARGE_FIELDS },
+      {
+        unreadableAnswer: 'charge',
+        requiredFields: TOKEN_CHARGE_FIELDS,
+        unexpectedStatuses: [202],
+      },
     );
 
     return toChargeResult(data);
@@ -268,13 +272,18 @@ export class Cards {
     spec: EndpointSpec<P>,
     params: P,
     overrides?: RequestOverrides,
-    transport?: { unreadableAnswer?: 'charge'; requiredFields?: readonly string[] },
+    transport?: {
+      unreadableAnswer?: 'charge';
+      requiredFields?: readonly string[];
+      unexpectedStatuses?: readonly number[];
+    },
   ): Promise<T> {
     const body = buildSignedBody(spec, params, this.config.publicToken, this.config.hashToken);
 
     return execute<T>(this.config, {
       unreadableAnswer: transport?.unreadableAnswer,
       requiredFields: transport?.requiredFields,
+      unexpectedStatuses: transport?.unexpectedStatuses,
       method: 'POST',
       path: spec.path,
       body,

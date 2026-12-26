@@ -45,6 +45,9 @@ export type UnreadableKind = 'charge' | 'outcome' | 'read';
  * - `requiredFields`: the fields the server always sends in `data` for this call.
  *   On a `'charge'` or `'outcome'` call, a `data` object missing one (absent or
  *   null) is that call's unknown-outcome error with the real status.
+ * - `unexpectedStatuses`: 2xx statuses the server never answers this call with. On a
+ *   `'charge'` or `'outcome'` call, one of them is that call's unknown-outcome error
+ *   with the real status, whatever the body holds.
  */
 export interface RequestOptions {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
@@ -59,6 +62,7 @@ export interface RequestOptions {
   acceptBody?: (body: Record<string, unknown>) => boolean;
   unreadableAnswer?: UnreadableKind;
   requiredFields?: readonly string[];
+  unexpectedStatuses?: readonly number[];
 }
 
 const RETRY_MAX_DELAY_MS = 8_000;
@@ -314,6 +318,20 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
     options.acceptStatuses?.includes(response.status) === true
   ) {
     throw toUnreadableAnswerError(unreadable, response.status, parsed ?? rawText);
+  }
+
+  if (
+    response.ok &&
+    unreadable !== undefined &&
+    unreadable !== 'read' &&
+    options.unexpectedStatuses?.includes(response.status) === true
+  ) {
+    throw toUnreadableAnswerError(
+      unreadable,
+      response.status,
+      parsed ?? rawText,
+      'with a status this call never answers with',
+    );
   }
 
   if (
