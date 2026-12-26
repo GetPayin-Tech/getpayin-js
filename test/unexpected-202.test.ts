@@ -38,4 +38,23 @@ describe('a 202 on a call the server never answers with 202', () => {
 
     await expect(CHARGES[0]![1](getpayin)).resolves.toMatchObject({ invoiceId: 9 });
   });
+
+  it.each([
+    ['a full data object', { success: true, data: DATA }],
+    ['data a string', { success: true, data: 'x' }],
+    ['data a list', { success: true, data: [DATA] }],
+    ['no data', { success: true }],
+  ])(
+    'cards.charge names the missing authentication step for a 202 with %s',
+    async (_name, json) => {
+      const { getpayin } = setup({ status: 202, json });
+
+      const error = await CHARGES[0]![1](getpayin).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(GetpayinChargeUnconfirmedError);
+      expect((error as GetpayinApiError).status).toBe(202);
+      expect((error as Error).message).toContain('answered 202 without asking for authentication');
+      expect((error as Error).message).not.toContain('not a JSON object');
+    },
+  );
 });

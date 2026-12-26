@@ -145,6 +145,31 @@ describe('reading the response body', () => {
     expect((error as Error).message).toBe('Request to /x failed.');
   });
 
+  it('does not say a write may have been applied when a read was cut off', async () => {
+    const { fetch } = fetchWithBody(200, cutOff);
+
+    const error = await execute(fakeConfig({ fetch, maxRetries: 0 }), {
+      method: 'GET',
+      path: '/x',
+    }).catch((e: unknown) => e);
+
+    expect((error as Error).message).toBe('Request to /x answered 200 but the body was cut off.');
+  });
+
+  it('says a write may have been applied when a write was cut off', async () => {
+    const { fetch } = fetchWithBody(200, cutOff);
+
+    const error = await execute(fakeConfig({ fetch, maxRetries: 0 }), {
+      method: 'POST',
+      path: '/x',
+      body: {},
+    }).catch((e: unknown) => e);
+
+    expect((error as Error).message).toBe(
+      'Request to /x answered 200 but the body was cut off, so a write may have been applied.',
+    );
+  });
+
   it('never retries an unkeyed write whose body was cut off', async () => {
     const { fetch, calls } = fetchWithBody(200, cutOff);
 

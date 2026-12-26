@@ -329,7 +329,12 @@ async function attemptRequest<T>(config: ResolvedConfig, options: RequestOptions
     response.ok &&
     options.acceptStatuses?.includes(response.status) === true
   ) {
-    throw toUnreadableAnswerError(unreadable, response.status, parsed ?? rawText);
+    throw toUnreadableAnswerError(
+      unreadable,
+      response.status,
+      parsed ?? rawText,
+      'without asking for authentication',
+    );
   }
 
   if (
@@ -407,7 +412,9 @@ function failureMessage(options: RequestOptions, status: number | undefined): st
     return `Request to ${options.path} failed after the server answered ${status}.`;
   }
 
-  return `Request to ${options.path} answered ${status} but the body was cut off, so a write may have been applied.`;
+  const applied = options.method === 'GET' ? '' : ', so a write may have been applied';
+
+  return `Request to ${options.path} answered ${status} but the body was cut off${applied}.`;
 }
 
 /** The clause that says the server had already answered when the body read timed out. */
