@@ -186,8 +186,8 @@ export class RecordClient {
   }
 
   /**
-   * The path of the collection, or of one record when an id is given. A blank id
-   * is refused here, before anything is sent.
+   * The path of the collection, or of one record when an id is given. A blank id,
+   * or an id that is `.` or `..`, is refused here, before anything is sent.
    */
   private path(id?: string): string {
     const base = `/api/v2/integration/${this.names.collection}`;
@@ -199,6 +199,13 @@ export class RecordClient {
     if (typeof id !== 'string' || id.trim() === '') {
       throw new GetpayinValidationError(
         `The ${this.names.route} id is required and must be a non-empty string.`,
+        'id',
+      );
+    }
+
+    if (id === '.' || id === '..') {
+      throw new GetpayinValidationError(
+        `The ${this.names.route} id must not be "." or "..".`,
         'id',
       );
     }

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { GetpayinClient } from '../src/client';
-import { GetpayinApiError, GetpayinConflictError, GetpayinNotFoundError } from '../src/errors';
+import {
+  GetpayinApiError,
+  GetpayinConflictError,
+  GetpayinNotFoundError,
+  GetpayinValidationError,
+} from '../src/errors';
 import { bodyOf, fakeFetch } from './helpers';
 import type { FakeResponse } from './helpers';
 
@@ -231,5 +236,16 @@ describe('customers', () => {
       limit: 10,
       customers: [{ customer: CUSTOMER, paymentsCount: 4, paid: [{ currency: 'EGP', amount: 9 }] }],
     });
+  });
+
+  it.each(['.', '..'])('refuses the id %j before sending', async (id) => {
+    const { getpayin, calls } = setup({ json: {} });
+
+    await expect(getpayin.customers.retrieve(id)).rejects.toBeInstanceOf(GetpayinValidationError);
+    await expect(getpayin.customers.update(id, { firstName: 'A' })).rejects.toBeInstanceOf(
+      GetpayinValidationError,
+    );
+    await expect(getpayin.customers.delete(id)).rejects.toBeInstanceOf(GetpayinValidationError);
+    expect(calls).toHaveLength(0);
   });
 });

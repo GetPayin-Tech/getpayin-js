@@ -167,7 +167,15 @@ export class Recurring {
     });
   }
 
+  /**
+   * The path of one mandate. A mandate id of `.` or `..` is refused with
+   * {@link GetpayinValidationError} before anything is sent.
+   */
   private mandatePath(mandateId: string): string {
+    if (mandateId === '.' || mandateId === '..') {
+      throw new GetpayinValidationError('The mandate id must not be "." or "..".', 'mandateId');
+    }
+
     return `/api/v2/integration/recurring/${encodeURIComponent(mandateId)}`;
   }
 
