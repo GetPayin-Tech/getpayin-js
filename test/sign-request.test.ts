@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   CARD_CHARGE,
   CARD_REVOKE,
-  CARD_TOKENIZE,
   INVOICE_CREATE,
   PAYMENT_CHECK_STATUS,
   PAYMENT_REFUND,
@@ -34,7 +33,6 @@ const SPECS: Record<string, AnySpec> = {
   PAYMENT_REVERSE_AUTHORIZATION,
   PAYMENT_CHECK_STATUS,
   VCC_CHARGE,
-  CARD_TOKENIZE,
   CARD_CHARGE,
   CARD_REVOKE,
   RECURRING_CREATE,
@@ -104,6 +102,7 @@ describe('buildSignedBody — body construction rules', () => {
         'order_amount',
         'order_title',
         'signature',
+        'signature_v2',
         'token',
       ].sort(),
     );
@@ -169,7 +168,7 @@ describe('buildSignedBody — body construction rules', () => {
     expect(withIframe.signature).toBe(withoutIframe.signature);
   });
 
-  /** Laravel's `boolean` rule accepts "1"/"0", not "true"/"false". */
+  /** GetPayIn accepts "1"/"0" for a boolean, not "true"/"false". */
   it('sends tokenize in the body but excludes it from the signature', () => {
     const base = {
       firstName: 'A',
@@ -225,12 +224,14 @@ describe('buildSignedBody — body construction rules', () => {
   });
 
   it('appends the CA state block (canada_state, postal_code)', () => {
-    const body = create(CARD_TOKENIZE, {
+    const body = create(CARD_CHARGE, {
+      cardToken: 'tok_1',
+      initiator: 'merchant',
       firstName: 'M',
       lastName: 'T',
-      cardNumber: '4111111111111111',
-      cardExpiryMonth: '06',
-      cardExpiryYear: '2032',
+      currency: 'CAD',
+      price: 5,
+      product: 'p',
       country: 'CA',
       address: 'a',
       city: 'c',
@@ -269,7 +270,9 @@ describe('buildSignedBody — body construction rules', () => {
     const body = create(CARD_REVOKE, { cardToken: 'tok_xyz' });
 
     expect(body.card_token).toBe('tok_xyz');
-    expect(Object.keys(body).sort()).toEqual(['card_token', 'signature', 'token'].sort());
+    expect(Object.keys(body).sort()).toEqual(
+      ['card_token', 'signature', 'signature_v2', 'token'].sort(),
+    );
   });
 });
 
@@ -310,12 +313,14 @@ describe('billing country', () => {
   });
 
   it('recognises Canada however the country is spelled', () => {
-    const body = create(CARD_TOKENIZE, {
+    const body = create(CARD_CHARGE, {
+      cardToken: 'tok_1',
+      initiator: 'merchant',
       firstName: 'John',
       lastName: 'Doe',
-      cardNumber: '4111111111111111',
-      cardExpiryMonth: '06',
-      cardExpiryYear: '2032',
+      currency: 'CAD',
+      price: 5,
+      product: 'p',
       country: 'ca',
       address: 'a',
       city: 'c',

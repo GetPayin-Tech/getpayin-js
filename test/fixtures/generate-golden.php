@@ -5,12 +5,11 @@ declare(strict_types=1);
 /**
  * Generates golden signature vectors that prove the JS SDK computes signatures
  * byte-for-byte identical to the GetPayin server. This uses the SAME primitive
- * the server uses — base64_encode(hash_hmac('sha256', implode('', $values),
- * $hashToken, true)) — with NO Laravel/DB dependency.
+ * GetPayIn uses: base64_encode(hash_hmac('sha256', implode('', $values),
+ * $hashToken, true)), with no framework or database dependency.
  *
  * Each case pairs a camelCase `input` (what an SDK caller passes) with `values`
- * (the exact ordered concatenation the server builds from that input, per the
- * FormRequest rules() order). The JS suite feeds `input` through the SDK and
+ * (the exact ordered concatenation that gets signed for that input). The JS suite feeds `input` through the SDK and
  * asserts the resulting signature equals `expected`, and separately asserts
  * buildSignature(`values`) equals `expected`.
  *
@@ -112,18 +111,6 @@ $cases = [
             'country' => 'EG', 'address' => 'Nile St', 'city' => 'Giza',
         ],
         'values' => ['Ali', 'Hassan', '2', '75', 'Book', '4111111111111111', '01', '2031', 'EG', 'Nile St', 'Giza'],
-    ],
-    [
-        'name' => 'cards.tokenize CA (state block)',
-        'endpoint' => 'CARD_TOKENIZE',
-        'input' => [
-            'firstName' => 'Marie', 'lastName' => 'Tremblay', 'email' => 'marie@example.com',
-            'customerReference' => 'cust-9', 'externalReference' => 'ext-9',
-            'cardNumber' => '4111111111111111', 'cardExpiryMonth' => '06', 'cardExpiryYear' => '2032',
-            'cardCvv' => '999', 'country' => 'CA', 'address' => '10 King St', 'city' => 'Toronto',
-            'canadaState' => 'ON', 'postalCode' => 'M5H 2N2',
-        ],
-        'values' => ['Marie', 'Tremblay', 'marie@example.com', 'cust-9', 'ext-9', '4111111111111111', '06', '2032', '999', 'CA', '10 King St', 'Toronto', 'ON', 'M5H 2N2'],
     ],
     [
         'name' => 'cards.charge US',

@@ -23,7 +23,7 @@ export type {
   FieldsStage,
 } from './types';
 
-/** The canonical SDK, served by PayLink itself rather than bundled here — see `loadFields`. */
+/** The canonical SDK, served by GetPayIn itself rather than bundled here, see `loadFields`. */
 const SDK_PATH = '/sdk/paylink-fields-v1.js';
 
 interface PayLinkGlobal {
@@ -65,7 +65,7 @@ function existingScript(src: string): HTMLScriptElement | null {
 /**
  * Fetch the hosted-fields SDK once and hand back the global it defines.
  *
- * The script is loaded from PayLink rather than bundled into this package on purpose. It is
+ * The script is loaded from GetPayIn rather than bundled into this package on purpose. It is
  * versioned and served alongside the API it talks to, so a protocol change ships to every
  * integration at once; a copy vendored into an npm release would drift the moment a caller
  * pinned an old version, and the card iframes it mounts have to come from the origin the capture
@@ -130,7 +130,7 @@ export function loadFieldsSdk(apiBase?: string): Promise<PayLinkGlobal> {
 }
 
 /**
- * Mount PayLink's hosted card fields in your own page.
+ * Mount GetPayIn's hosted card fields in your own page.
  *
  * Pass the `clientToken` from `invoices.create({ mode: 'fields' })`. The card number and security
  * code are rendered by CyberSource inside iframes in the two containers you name, so no card data
@@ -153,13 +153,13 @@ export function loadFieldsSdk(apiBase?: string): Promise<PayLinkGlobal> {
  * }
  * ```
  *
- * Wallets come from a second widget rather than from the fields, which tokenise a card and
- * nothing else. Name `wallets` and the `wallet` container and PayLink mounts one offering those
+ * Wallets come from a second widget rather than from the fields, which tokenize a card and
+ * nothing else. Name `wallets` and the `wallet` container and GetPayIn mounts one offering those
  * methods alone; its outcome arrives as a `success` or `declined` event, because a payer who
  * uses it never calls `pay()`.
  *
  * Google Pay works on your origin as it stands. Apple Pay needs the domain showing the button
- * verified with Apple first — that domain is yours, not PayLink's — so serve PayLink's
+ * verified with Apple first (that domain is yours, not GetPayIn's), so serve GetPayIn's
  * association file at your own `/.well-known/apple-developer-merchantid-domain-association` and
  * it is accepted once they have confirmed it; until then it is dropped and the card fields are
  * unaffected. Keep `checkoutUrl` as the fallback whenever this throws a terminal code.

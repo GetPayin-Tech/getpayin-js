@@ -3,12 +3,11 @@ import { GetpayinError } from './errors';
 /**
  * Canonical value → string coercion used for BOTH the signature concatenation
  * and the JSON request body. Deriving both from this single function guarantees
- * the bytes we sign are exactly the bytes we send, so the server (which
- * re-stringifies the decoded JSON when it rebuilds the signature) always agrees.
+ * the bytes we sign are exactly the bytes we send, so the signature GetPayIn
+ * checks always matches the body.
  *
- * `null`/`undefined` become an empty string — this matches PHP's `implode`,
- * which renders null as `''` (relevant for webhook fields such as a null
- * `message`). For request bodies, absent optional fields are dropped *before*
+ * `null`/`undefined` become an empty string (relevant for webhook fields such as
+ * a null `message`). For request bodies, absent optional fields are dropped *before*
  * reaching this function, so they never contribute an empty string.
  */
 export function coerceToString(value: unknown): string {

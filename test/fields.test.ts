@@ -4,7 +4,7 @@ import type * as FieldsModule from '../src/fields/index';
 /**
  * The hosted card fields entry point.
  *
- * It deliberately loads the canonical SDK from PayLink rather than bundling a copy: the script is
+ * It deliberately loads the canonical SDK from GetPayIn rather than bundling a copy: the script is
  * versioned alongside the API it talks to, and the card iframes it mounts have to come from the
  * origin the capture context was issued for. So what is worth testing here is the loading
  * contract — that it runs only in a browser, injects once, and hands the options through
