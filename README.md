@@ -804,12 +804,18 @@ link.invoiceId;
 link.externalReference; // signed, when you sent one
 ```
 
+Before you act on a link, compare `link.invoiceId` with the invoice you created
+for this order. `state` (checked for you with `expectedState`) is your own check
+of the link.
+
 `success`, `invoice_id`, `invoice_status`, `message` and `external_reference` are
 signed, and verified under `signature_v2`. Under version 1 only `success`,
 `invoiceId` and `invoiceStatus` are: `message` is left `undefined` and the text
 the link claims is on `unverifiedMessage`. `state` is added after the
 signatures and is **not** verified: `expectedState` makes the check on it for
-you. Other fields on the link are not verified either, so do not act on them.
+you. `unverifiedAuthCode` and `unverifiedCardToken` hold the `auth_code` and
+`card_token` the link carries, and are not verified either. Other fields on the
+link are not verified, so do not act on them.
 As with webhooks, a link that carries `signature_v2`
 must verify under it. Unlike `webhooks.verify`, a return link that carries none is
 refused by default, because version 2 is the stronger check; pass `requireSignatureV2: false` to accept a version 1 link.

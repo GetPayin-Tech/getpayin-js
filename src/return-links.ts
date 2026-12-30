@@ -53,8 +53,9 @@ export interface VerifyReturnLinkOptions {
  * undefined (read it from `raw`, knowing it is not authenticated).
  *
  * `state` travels outside both signatures and is yours to compare, which
- * `expectedState` does for you. Other fields on the link are not verified, so do
- * not act on them.
+ * `expectedState` does for you. `unverifiedAuthCode` and `unverifiedCardToken`
+ * are the `auth_code` and `card_token` the link carries, and are not verified.
+ * Other fields on the link are not verified, so do not act on them.
  */
 export interface VerifiedReturnLink {
   signatureVersion: 1 | 2;
@@ -65,8 +66,8 @@ export interface VerifiedReturnLink {
   unverifiedMessage?: string;
   externalReference?: string;
   state?: string;
-  authCode?: string;
-  cardToken?: string;
+  unverifiedAuthCode?: string;
+  unverifiedCardToken?: string;
   raw: Record<string, string>;
 }
 
@@ -283,11 +284,11 @@ export class ReturnLinks {
     }
 
     if (params.auth_code !== undefined) {
-      link.authCode = params.auth_code;
+      link.unverifiedAuthCode = params.auth_code;
     }
 
     if (params.card_token !== undefined) {
-      link.cardToken = params.card_token;
+      link.unverifiedCardToken = params.card_token;
     }
 
     return link;

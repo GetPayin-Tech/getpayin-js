@@ -9,6 +9,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Breaking
 
+- `VerifiedReturnLink.cardToken` and `VerifiedReturnLink.authCode` are renamed `unverifiedCardToken` and `unverifiedAuthCode`. Read the new names.
 - `webhooks.verify` and `webhooks.isValid` now require `signature_v2` by default. A payload without it is refused. Pass `requireSignatureV2: false` to accept a version 1 signature, and remove `requireSignatureV2: true` if you pass it, because it is now the default.
 - An empty or non-string `hashToken` override on `webhooks.verify`, `webhooks.isValid`, `returnLinks.verify` and `returnLinks.isValid` now throws `GetpayinValidationError`. A webhook body that is not a JSON object (for example `null`, a number or a list) now makes `verify` throw `GetpayinSignatureError` and `isValid` return `false`.
 - `cards.tokenize` is removed, with `TokenizeCardParams` and `TokenizeCardResult`. It posted a card number to `tokens/card`, an endpoint that no longer exists, so every call failed. Use `cards.createTokenization`, which opens a hosted tokenization: the payer enters the card on the hosted page, so no card data reaches your server.

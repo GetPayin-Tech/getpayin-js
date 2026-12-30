@@ -55,8 +55,8 @@ describe('ReturnLinks.verify against links the server built', () => {
           : String(testCase.fields.external_reference),
       );
       expect(link.state).toBe(testCase.unsigned.state);
-      expect(link.authCode).toBe(testCase.unsigned.auth_code);
-      expect(link.cardToken).toBe(testCase.unsigned.card_token);
+      expect(link.unverifiedAuthCode).toBe(testCase.unsigned.auth_code);
+      expect(link.unverifiedCardToken).toBe(testCase.unsigned.card_token);
     });
 
     it(`verifies "${testCase.name}" under signature when signature_v2 is absent`, () => {
@@ -282,7 +282,7 @@ describe('ReturnLinks.verify refusals', () => {
       .replace(/card_token=[^&]*/, 'card_token=OTHER');
 
     expect(links.isValid(changed, { context: 'redirect' })).toBe(true);
-    expect(links.verify(changed, { context: 'redirect' }).cardToken).toBe('OTHER');
+    expect(links.verify(changed, { context: 'redirect' }).unverifiedCardToken).toBe('OTHER');
   });
 });
 

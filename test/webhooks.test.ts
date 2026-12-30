@@ -201,10 +201,10 @@ describe('Webhooks.isValid', () => {
   it('returns true for a valid payload and false for a tampered one', () => {
     expect(webhooks.isValid(payloadFor('invoice.paid'), V1)).toBe(true);
 
-    const tampered = payloadFor('invoice.paid');
-    tampered.invoice_id = 999;
+    const changed = payloadFor('invoice.paid');
+    changed.invoice_id = 999;
 
-    expect(webhooks.isValid(tampered, V1)).toBe(false);
+    expect(webhooks.isValid(changed, V1)).toBe(false);
   });
 });
 
@@ -284,13 +284,13 @@ describe('signature_v2 verification', () => {
   });
 
   it('treats a null signature_v2 as absent, which the default refuses', () => {
-    const forged = {
+    const withNullV2 = {
       ...serverPayload('invoice.paid, message null'),
       signature_v2: null as never,
     };
 
-    expect(webhooks.isValid(forged, V1)).toBe(true);
-    expect(webhooks.isValid(forged)).toBe(false);
+    expect(webhooks.isValid(withNullV2, V1)).toBe(true);
+    expect(webhooks.isValid(withNullV2)).toBe(false);
   });
 
   it('refuses a payload without signature_v2 by default', () => {
