@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GetpayinClient } from '../src/client';
-import { GetpayinSignatureError } from '../src/errors';
+import { GetpayinSignatureError, GetpayinValidationError } from '../src/errors';
 import { ReturnLinks } from '../src/return-links';
 import type { ReturnLinkContext } from '../src/return-links';
 import { buildSignature } from '../src/signature';
@@ -328,6 +328,16 @@ describe('ReturnLinks.verify expectedState', () => {
 
   it('does not read state when none is expected', () => {
     expect(links.verify(paid.url, { context: 'redirect' }).state).toBe('Zz09');
+  });
+});
+
+describe('ReturnLinks hashToken override', () => {
+  it.each(['', '   ', null, 12, {}])('throws GetpayinValidationError for %j', (value) => {
+    const testCase = linkFor('redirect, declined');
+    const options = { context: 'redirect' as const, hashToken: value as never };
+
+    expect(() => links.verify(testCase.url, options)).toThrow(GetpayinValidationError);
+    expect(() => links.isValid(testCase.url, options)).toThrow(GetpayinValidationError);
   });
 });
 

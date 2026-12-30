@@ -711,8 +711,8 @@ carries two signatures, and `verify` checks the stronger one:
   mismatch is never retried against the older signature.
 - `signature` (version 1) does not cover the event name. Version 2 binds each
   value to its field and to the event, so the SDK trusts more fields under it.
-  Version 1 is checked only when `signature_v2` is absent, and only against the
-  exact shape the server sends.
+  Version 1 is checked only when `signature_v2` is absent and you pass
+  `requireSignatureV2: false`, and only against the exact shape the server sends.
 
 ```ts
 import express from 'express';
@@ -723,7 +723,7 @@ const app = express();
 
 app.post('/webhooks/getpayin', express.json(), (req, res) => {
   try {
-    const event = getpayin.webhooks.verify(req.body, { requireSignatureV2: true });
+    const event = getpayin.webhooks.verify(req.body);
     // event.event, event.invoiceId, event.success, event.externalReference, ...
     res.sendStatus(200);
   } catch (error) {
@@ -735,9 +735,15 @@ app.post('/webhooks/getpayin', express.json(), (req, res) => {
 });
 ```
 
-Set `requireSignatureV2: true` once your deliveries carry it. Without it, a
-payload without `signature_v2` is judged by version 1, which cannot
-authenticate the event name.
+A payload without `signature_v2` is refused by default. Pass
+`requireSignatureV2: false` to accept a version 1 signature instead; version 1
+cannot authenticate the event name.
+
+`hashToken` can be passed as an option to use a different token for one call.
+It must be a non-empty string, or `verify` and `isValid` throw
+`GetpayinValidationError`. A body that is not a JSON object (for example `null`,
+a number or a list) makes `verify` throw `GetpayinSignatureError`, and `isValid`
+return `false`.
 
 What you can trust on the result:
 
@@ -752,9 +758,8 @@ What you can trust on the result:
   For a refund, confirm the amount against your own refund record or the GetPayin
   dashboard; `payments.checkStatus` returns no amount.
 
-> GetPayin webhook signatures carry no timestamp, so verification does not protect
-> against replay. Pair it with your own idempotency, for example on `invoice_id` and
-> `event`. Two partial refunds of one invoice arrive as two `invoice.refunded`
+> GetPayin webhook signatures carry no timestamp. Keep your own record of the
+> deliveries you have handled, keyed on `invoice_id` and `event`. Two partial refunds of one invoice arrive as two `invoice.refunded`
 > deliveries, so do not drop the second one as a repeat.
 
 ## Return links

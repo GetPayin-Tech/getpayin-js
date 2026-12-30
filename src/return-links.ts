@@ -1,6 +1,7 @@
 import type { ResolvedConfig } from './config';
 import { hasValidCoreShape } from './internal/core-fields';
 import { GetpayinSignatureError } from './errors';
+import { resolveHashToken } from './internal/hash-token';
 import { buildSignature, buildSignatureV2, signaturesEqual } from './signature';
 import type { SignatureContext } from './signature';
 
@@ -25,7 +26,8 @@ export type ReturnLinkContext = Extract<SignatureContext, 'redirect' | 'app_retu
  *
  * - `context`: `redirect` for the address the payer's browser returns to,
  *   `app_return` for a mobile app's return link.
- * - `hashToken`: overrides the client's hashToken.
+ * - `hashToken`: overrides the client's hashToken. It must be a non-empty
+ *   string, or `verify` and `isValid` throw `GetpayinValidationError`.
  * - `expectedState`: the `returnState` you sent when you created the payment.
  *   When the key is present, the link's `state` must equal it, and an undefined
  *   or empty value is refused. Leave the key out to skip the check.
@@ -118,7 +120,7 @@ export class ReturnLinks {
    */
   verify(link: ReturnLinkInput, options: VerifyReturnLinkOptions): VerifiedReturnLink {
     const params = this.parameters(link);
-    const hashToken = options.hashToken ?? this.config.hashToken;
+    const hashToken = resolveHashToken(options.hashToken, this.config.hashToken);
     const providedV2 = params.signature_v2;
 
     if (providedV2 !== undefined) {

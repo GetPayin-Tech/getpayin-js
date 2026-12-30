@@ -16,15 +16,18 @@ describe('version 1 does not vouch for message', () => {
   const core = ['0', '4512', 'UNPAID', 'Payment declined', '1057'];
 
   it('leaves a webhook message unverified under version 1', () => {
-    const event = webhooks.verify({
-      event: 'invoice.not_paid',
-      success: 0,
-      invoice_id: 4512,
-      invoice_status: 'UNPAID',
-      message: 'Payment declined',
-      external_reference: '1057',
-      signature: buildSignature(core, HASH_TOKEN),
-    });
+    const event = webhooks.verify(
+      {
+        event: 'invoice.not_paid',
+        success: 0,
+        invoice_id: 4512,
+        invoice_status: 'UNPAID',
+        message: 'Payment declined',
+        external_reference: '1057',
+        signature: buildSignature(core, HASH_TOKEN),
+      },
+      { requireSignatureV2: false },
+    );
 
     expect(event.signatureVersion).toBe(1);
     expect(event.message).toBeUndefined();

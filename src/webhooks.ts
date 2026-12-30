@@ -2,6 +2,7 @@ import { coerceToString } from './coerce';
 import type { ResolvedConfig } from './config';
 import { hasValidCoreShape } from './internal/core-fields';
 import { GetpayinError, GetpayinSignatureError } from './errors';
+import { resolveHashToken } from './internal/hash-token';
 import { buildSignature, buildSignatureV2, signaturesEqual } from './signature';
 import type { WebhookEvent, WebhookPayload } from './types';
 
@@ -79,16 +80,17 @@ const TOKENIZATION_SIGNED = [
 
 /**
  * Options for {@link Webhooks.verify}. `hashToken` overrides the client's
- * hashToken (e.g. when verifying a webhook for a different integration).
+ * hashToken (e.g. when verifying a webhook for a different integration). It
+ * must be a non-empty string, or `verify` and `isValid` throw
+ * `GetpayinValidationError`.
  */
 export interface VerifyOptions {
   hashToken?: string;
   /**
-   * Refuse a webhook that carries no `signature_v2` instead of falling back to
-   * the version 1 signature. Set this once your integration receives version 2
-   * on every delivery: version 1 cannot authenticate the event name, so a
-   * payload with `signature_v2` stripped would otherwise be checked by the
-   * weaker rules.
+   * A webhook that carries no `signature_v2` is refused unless this is `false`,
+   * which falls back to the version 1 signature. Version 1 does not cover the
+   * event name, so leave this on unless your integration does not send
+   * version 2.
    */
   requireSignatureV2?: boolean;
 }
@@ -99,8 +101,9 @@ export interface VerifyOptions {
  * Every delivery carries two signatures. `signature_v2` signs each field by
  * name together with the event name, under the `webhook` context, so the event
  * name is authenticated. `signature` (version 1) does not
- * cover the event name; it is checked only when `signature_v2` is absent, and
- * then only against the exact shape the server sends.
+ * cover the event name; it is checked only when `signature_v2` is absent and
+ * you pass `requireSignatureV2: false`, and then only against the exact shape
+ * the server sends.
  */
 export class Webhooks {
   constructor(private readonly config: ResolvedConfig) {}
@@ -108,22 +111,26 @@ export class Webhooks {
   /**
    * Verify an inbound webhook and return the parsed event. Accepts the parsed
    * JSON body or the raw string. Throws {@link GetpayinSignatureError} if the
-   * signature is missing or does not match.
+   * body is not a JSON object, or if the signature is missing or does not
+   * match. Throws `GetpayinValidationError` when the `hashToken` option is
+   * empty or not a string.
    *
-   * When the payload carries `signature_v2` it must verify, and a mismatch is
-   * never retried against version 1. Only a payload with no `signature_v2` is
-   * checked against `signature`; that result has `signatureVersion` 1, leaves
-   * `event` undefined (the name is not authenticated by version 1, see
-   * `unverifiedEvent`) and vouches only for `success`, `invoiceId` and
-   * `invoiceStatus`; `message` is on `unverifiedMessage`. Pass
-   * `requireSignatureV2` to refuse such a payload altogether.
+   * A payload must carry `signature_v2` and it must verify, unless you pass
+   * `requireSignatureV2: false`. With that option, a payload with no
+   * `signature_v2` is checked against `signature`; that result has
+   * `signatureVersion` 1, leaves `event` undefined (the name is not
+   * authenticated by version 1, see `unverifiedEvent`) and vouches only for
+   * `success`, `invoiceId` and `invoiceStatus`; `message` is on
+   * `unverifiedMessage`. A payload that carries `signature_v2` is never checked
+   * against version 1.
    *
-   * Note: GetPayin webhook signatures carry no timestamp, so this does not
-   * protect against replay — pair it with your own idempotency on `invoice_id`.
+   * GetPayin webhook signatures carry no timestamp. Keep your own record of the
+   * deliveries you have handled, keyed on `invoice_id` plus `event`: each
+   * partial refund arrives as its own webhook.
    */
   verify(payload: WebhookPayload | string, options?: VerifyOptions): WebhookEvent {
+    const hashToken = resolveHashToken(options?.hashToken, this.config.hashToken);
     const parsed = this.parse(payload);
-    const hashToken = options?.hashToken ?? this.config.hashToken;
     const providedV2 = parsed.signature_v2;
 
     if (providedV2 !== undefined && providedV2 !== null) {
@@ -138,7 +145,7 @@ export class Webhooks {
       return this.toEvent(parsed);
     }
 
-    if (options?.requireSignatureV2 === true) {
+    if (options?.requireSignatureV2 !== false) {
       throw new GetpayinSignatureError('Webhook payload is missing signature_v2.');
     }
 
@@ -282,15 +289,21 @@ export class Webhooks {
   }
 
   private parse(payload: WebhookPayload | string): WebhookPayload {
-    if (typeof payload !== 'string') {
-      return payload;
+    let parsed: unknown = payload;
+
+    if (typeof payload === 'string') {
+      try {
+        parsed = JSON.parse(payload);
+      } catch (error) {
+        throw new GetpayinError('Webhook payload is not valid JSON.', { cause: error });
+      }
     }
 
-    try {
-      return JSON.parse(payload) as WebhookPayload;
-    } catch (error) {
-      throw new GetpayinError('Webhook payload is not valid JSON.', { cause: error });
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      throw new GetpayinSignatureError('Webhook payload is not a JSON object.');
     }
+
+    return parsed as WebhookPayload;
   }
 
   /**
