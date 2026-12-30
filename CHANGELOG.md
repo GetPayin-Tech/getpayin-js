@@ -72,7 +72,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
-- `webhooks.verify()` now accepts `card_token.created` and `card_token.failed`. Both carry the tokenisation and the card it produced, and the server signs all of those fields; this SDK signed none of them, so every card-token webhook failed verification. Both events are on by default for every integration, so any integrator saving cards was receiving webhooks it could not verify.
+- `webhooks.verify()` now accepts `card_token.created` and `card_token.failed`. Both carry the tokenisation and the card it produced, and GetPayIn signs all of those fields; this SDK signed none of them, so every card-token webhook failed verification. Both events are on by default for every integration, so any integrator saving cards was receiving webhooks it could not verify.
 
 ### Added
 
@@ -102,7 +102,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
-- Hosted card fields: a `@getpayin/getpayin/fields` entry point (`loadFields`, `loadFieldsSdk`) that mounts PayLink's card fields in your own page, fully typed, plus `mode: 'fields'` on `invoices.create` and the `fields` block it returns. It is a separate entry point because it runs in the payer's browser and must never pull in the signing code the main export holds; the browser bundle contains no reference to `hashToken`. The SDK script itself is loaded from PayLink rather than vendored, so it cannot drift from the API it talks to. Wallets stay on `checkoutUrl` — Apple Pay needs the serving domain verified, and that domain is PayLink's.
+- Hosted card fields: a `@getpayin/getpayin/fields` entry point (`loadFields`, `loadFieldsSdk`) that mounts GetPayIn's card fields in your own page, fully typed, plus `mode: 'fields'` on `invoices.create` and the `fields` block it returns. It is a separate entry point because it runs in the payer's browser and must never pull in the signing code the main export holds; the browser bundle contains no reference to `hashToken`. The SDK script itself is loaded from GetPayIn rather than vendored, so it cannot drift from the API it talks to. Wallets stay on `checkoutUrl`: Apple Pay needs the serving domain verified, and that domain is GetPayIn's.
 - Optional `tokenize` field on `invoices.create` (`tokenize?: boolean`), and `tokenizationId` on the result. Keeps the payer's card as well as charging it — one checkout, one authorization — instead of running a separate `cards.tokenize` and taking a second hold. Like `paymentMode` and `iframe` it is an unsigned passthrough, so adopting it does not change the string an existing integration signs; a golden-signature fixture pins that. The payer's "save my card" consent governs the card, not the sale: unticked, the payment still completes and no card is kept.
 - Optional `iframe` field on `invoices.create` (`iframe?: boolean | number`). Like `paymentMode`, it is an unsigned passthrough — sent in the request body but excluded from the HMAC signature. Set `iframe: true` to request a checkout suitable for embedding.
 - Retry with exponential backoff and full jitter for transient failures (429, 5xx, network errors, timeouts), honoring `Retry-After`. Only replay-safe requests are retried — GETs, calls carrying an `Idempotency-Key`, and pure reads such as `payments.checkStatus`. Charges are never replayed.

@@ -68,7 +68,7 @@ export type FieldsEventName = keyof FieldsEventMap;
  * `::placeholder`, `.invalid`). `numberOptions` and `securityCodeOptions` go to the individual
  * fields, for per-field settings such as a placeholder.
  *
- * `apiBase` only needs setting when the page is not served from the same origin as PayLink.
+ * `apiBase` only needs setting when the page is not served from the same origin as GetPayIn.
  *
  * `wallets` asks for a wallet widget beside the card inputs, rendered into the container named by
  * `wallet`. The card fields cannot present a wallet themselves, so this is a second widget with
@@ -94,7 +94,7 @@ export interface FieldsOptions {
  * Wallets the fields can put beside the card inputs.
  *
  * Google Pay alone today. Apple Pay renders only on a domain whose association file Apple can
- * fetch from the page showing the button, and that page is yours rather than PayLink's, so it
+ * fetch from the page showing the button, and that page is yours rather than GetPayIn's, so it
  * needs your domain registered with Apple before a button on your page can work; until then Apple
  * Pay stays on the hosted `checkoutUrl`. Names are matched in capitals.
  */

@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 
-/** A local config so Vitest does not walk up into the Laravel app's vite.config.js. */
+/** A local config so Vitest does not pick up a config from a parent folder. */
 export default defineConfig({
   test: {
     environment: 'node',

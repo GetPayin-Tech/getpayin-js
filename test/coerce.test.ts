@@ -15,7 +15,7 @@ describe('coerceToString', () => {
     expect(coerceToString(0)).toBe('0');
   });
 
-  it('renders null and undefined as empty string (matches PHP implode)', () => {
+  it('renders null and undefined as empty string (as GetPayIn signs it)', () => {
     expect(coerceToString(null)).toBe('');
     expect(coerceToString(undefined)).toBe('');
   });

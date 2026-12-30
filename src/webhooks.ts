@@ -34,21 +34,19 @@ const FIELD_NAME = /^[a-z0-9_]+$/;
 const REQUIRED_V2 = ['event', ...ALWAYS_SIGNED] as const;
 
 /**
- * The fields a recurring mandate adds, in the order the server adds them.
+ * The fields a recurring mandate adds, in the order they are signed.
  *
  * ⚠️ Membership here is an EITHER/OR, not an additive safety net. A block is
  * appended only when its leading field is present, and each field inside it is
  * signed only when the payload carries it.
  *
- * The server signs by opt-OUT: `PaymentIntegrationWebhookJob` copies the whole
- * payload and `unset()`s a fixed exclusion list before hashing. So a new webhook
- * field is signed if it is added to `$data` before that `unset()`, and unsigned
- * if it is added after the signature is computed — which is exactly what
- * `auth_code` does, and why `auth_code` is deliberately absent from this list.
+ * GetPayIn signs every field of a webhook except a short list of exceptions
+ * (`signature`, `signature_v2` and the fields in `UNSIGNED`). `auth_code` is one
+ * of those exceptions, which is why it is deliberately absent from this list.
  *
  * Therefore, for any new field:
- *   - server signs it          -> it MUST be listed here, in the server's order
- *   - server sends it unsigned -> it MUST NOT be listed here
+ *   - GetPayIn signs it          -> it MUST be listed here, in the signed order
+ *   - GetPayIn sends it unsigned -> it MUST NOT be listed here
  *
  * Getting it backwards breaks verification for every webhook carrying the field,
  * in either direction. Fields outside both lists are ignored entirely, so
@@ -57,12 +55,12 @@ const REQUIRED_V2 = ['event', ...ALWAYS_SIGNED] as const;
 const MANDATE_SIGNED = ['mandate_id', 'external_reference', 'subscription_status'] as const;
 
 /**
- * The fields a card-token event adds, in the order the server adds them.
+ * The fields a card-token event adds, in the order they are signed.
  *
  * `card_token.created` and `card_token.failed` are the only events that carry a
- * tokenization, and both are on by default for every integration. The server
- * writes `tokenization_id` and `external_reference` first, then the card's
- * details — and only when the card was actually vaulted, so a failed
+ * tokenization, and both are on by default for every integration. The values
+ * are `tokenization_id` and `external_reference` first, then the card's
+ * details, which are present only when the card was actually saved, so a failed
  * tokenization signs the first two alone.
  *
  * Order matters because version 1 signs the values in a fixed sequence: on an

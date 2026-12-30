@@ -164,22 +164,22 @@ describe('Webhooks.verify', () => {
 });
 
 /**
- * The server signs by opt-OUT: PaymentIntegrationWebhookJob copies the payload
- * and unset()s a fixed exclusion list before hashing. Whether a field is signed
- * therefore depends on WHERE it is added in that job — and OPTIONAL_SIGNED must
- * mirror that decision exactly, in both directions.
+ * GetPayIn signs every webhook field except a short list of exceptions. Whether
+ * a field is signed therefore depends on whether it is on that list, and
+ * OPTIONAL_SIGNED must match that decision exactly, in both directions.
+ *
+ * `auth_code` is on the list of exceptions, so it is sent but unsigned and must
+ * not take part in verification. The same holds for any field outside both
+ * signed lists, so unrelated additions to the webhook payload cannot break
+ * existing integrations.
  */
 describe('signed-field membership is an either/or', () => {
   it('ignores payload fields the server sends but does not sign (the auth_code precedent)', () => {
     const payload = payloadFor('invoice.paid');
 
-    // auth_code is added to $data after the signature is computed, so it is
-    // sent but unsigned — and must not participate in verification.
     payload.auth_code = 'AUTH123';
     expect(webhooks.isValid(payload)).toBe(true);
 
-    // The same holds for any field outside both signed lists, so unrelated
-    // additions to the webhook payload cannot break existing integrations.
     payload.some_future_field = 'whatever';
     expect(webhooks.isValid(payload)).toBe(true);
   });

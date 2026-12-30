@@ -10,9 +10,8 @@ export type SignatureContext = 'webhook' | 'redirect' | 'app_return' | 'request'
 
 /**
  * Build a GetPayin signature: HMAC-SHA256 over the empty-string concatenation of
- * the already-stringified, already-ordered values, base64-encoded. This mirrors
- * `ExternalPaymentIntegration::buildSignatureString()` on the server
- * (`base64_encode(hash_hmac('sha256', implode('', $data), $hashToken, true))`).
+ * the already-stringified, already-ordered values, base64-encoded. This matches
+ * the signature GetPayIn builds.
  *
  * Callers are responsible for supplying values in the exact wire order and
  * coercing them with {@link coerceToString}.
@@ -24,8 +23,8 @@ export function buildSignature(orderedValues: readonly string[], hashToken: stri
 }
 
 /**
- * Constant-time comparison of two signature strings, equivalent to PHP's
- * `hash_equals`. Returns false for length mismatches without leaking timing.
+ * Constant-time comparison of two signature strings. Returns false for length
+ * mismatches without leaking timing.
  */
 export function signaturesEqual(a: string, b: string): boolean {
   const bufferA = Buffer.from(a, 'utf8');

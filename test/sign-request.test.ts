@@ -168,7 +168,7 @@ describe('buildSignedBody — body construction rules', () => {
     expect(withIframe.signature).toBe(withoutIframe.signature);
   });
 
-  /** Laravel's `boolean` rule accepts "1"/"0", not "true"/"false". */
+  /** GetPayIn accepts "1"/"0" for a boolean, not "true"/"false". */
   it('sends tokenize in the body but excludes it from the signature', () => {
     const base = {
       firstName: 'A',

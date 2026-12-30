@@ -5,12 +5,11 @@ declare(strict_types=1);
 /**
  * Generates golden signature vectors that prove the JS SDK computes signatures
  * byte-for-byte identical to the GetPayin server. This uses the SAME primitive
- * the server uses — base64_encode(hash_hmac('sha256', implode('', $values),
- * $hashToken, true)) — with NO Laravel/DB dependency.
+ * GetPayIn uses: base64_encode(hash_hmac('sha256', implode('', $values),
+ * $hashToken, true)), with no framework or database dependency.
  *
  * Each case pairs a camelCase `input` (what an SDK caller passes) with `values`
- * (the exact ordered concatenation the server builds from that input, per the
- * FormRequest rules() order). The JS suite feeds `input` through the SDK and
+ * (the exact ordered concatenation that gets signed for that input). The JS suite feeds `input` through the SDK and
  * asserts the resulting signature equals `expected`, and separately asserts
  * buildSignature(`values`) equals `expected`.
  *

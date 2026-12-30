@@ -327,7 +327,7 @@ request.
 
 When the payer is buying something, you do not need a separate run to store
 their card. Pass `tokenize: true` to `invoices.create` and one checkout does
-both — one authorization, the sale stands, and the card is vaulted off it.
+both: one authorization, the sale stands, and the card is saved from it.
 
 ```ts
 const checkout = await getpayin.invoices.create({
@@ -419,13 +419,13 @@ A few things worth knowing:
 - **`@getpayin/getpayin/fields` is a separate entry point on purpose.** The main
   export is server-side and holds your `hashToken`; this one runs in the payer's
   browser and must never see it. Importing one does not pull in the other.
-- **The SDK script is fetched from PayLink, not bundled here.** It is versioned
+- **The SDK script is fetched from GetPayIn, not bundled here.** It is versioned
   alongside the API it talks to, and the card iframes have to come from the
   origin your capture context was issued for. Pass `apiBase` when your page is
-  not served from the same origin as PayLink.
+  not served from the same origin as GetPayIn.
 - **Wallets come from a second widget beside the card fields**, not from the
-  fields themselves — they tokenise a card and nothing else. Name the wallets
-  and a container and PayLink mounts one for them alone:
+  fields themselves, because they tokenize a card and nothing else. Name the wallets
+  and a container and GetPayIn mounts one for them alone:
 
   ```ts
   const fields = await loadFields({
@@ -445,8 +445,8 @@ A few things worth knowing:
   `success` or `declined` event rather than a returned promise.
 
   **Google Pay works on your origin as it stands. Apple Pay needs your domain
-  verified first** — Apple fetches an association file from the domain showing
-  the button, and that domain is yours, not PayLink's. Ask PayLink for the file,
+  verified first.** Apple fetches an association file from the domain showing
+  the button, and that domain is yours, not GetPayIn's. Ask GetPayIn for the file,
   serve it at your own `/.well-known/apple-developer-merchantid-domain-association`,
   and `'APPLEPAY'` is accepted once they have confirmed it. Until then it is
   quietly dropped and the card fields are unaffected. `checkoutUrl` remains the

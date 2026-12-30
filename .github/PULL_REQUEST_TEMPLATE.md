@@ -29,5 +29,5 @@ The SDK must reproduce the server's byte-exact HMAC, so field order matters.
 -->
 
 - [ ] Not applicable — this PR does not touch signed request fields
-- [ ] `src/internal/fieldOrders.ts` matches the endpoint's FormRequest `rules()` order
-- [ ] Golden-signature fixtures were regenerated and the parity tests pass
+- [ ] `src/internal/fieldOrders.ts` matches the endpoint's documented signed-field order
+- [ ] Golden-signature fixtures were updated from GetPayIn and the parity tests pass
