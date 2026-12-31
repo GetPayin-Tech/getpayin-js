@@ -208,6 +208,17 @@ describe('products.retrieve, update and delete', () => {
     expect(calls).toHaveLength(0);
   });
 
+  it.each(['.', '..'])('refuses the id %j before sending', async (id) => {
+    const { getpayin, calls } = setup({ json: {} });
+
+    await expect(getpayin.products.retrieve(id)).rejects.toBeInstanceOf(GetpayinValidationError);
+    await expect(getpayin.products.update(id, { price: 1 })).rejects.toBeInstanceOf(
+      GetpayinValidationError,
+    );
+    await expect(getpayin.products.delete(id)).rejects.toBeInstanceOf(GetpayinValidationError);
+    expect(calls).toHaveLength(0);
+  });
+
   it('PATCHes only the fields given', async () => {
     const { getpayin, calls } = setup({ json: { success: true, data: RAW_PRODUCT } });
 

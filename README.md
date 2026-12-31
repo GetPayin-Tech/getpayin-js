@@ -4,7 +4,7 @@
 [![npm](https://img.shields.io/npm/v/@getpayin/getpayin.svg)](https://www.npmjs.com/package/@getpayin/getpayin)
 [![install size](https://packagephobia.com/badge?p=@getpayin/getpayin)](https://packagephobia.com/result?p=@getpayin/getpayin)
 
-Official **server-side** Node.js/TypeScript SDK for the GetPayin payment
+Official **server-side** Node.js/TypeScript SDK for the GetPayIn payment
 integration API. It wraps every integration endpoint with an idiomatic, typed
 API and computes the order-sensitive HMAC-SHA256 signatures for you, so you
 never have to build them by hand.
@@ -99,7 +99,7 @@ Then embed the returned checkout URL on your page. The `<iframe>` needs `allow="
 
 > The embedding page's origin must exactly match your integration's registered **Origin**, or the browser blocks framing and the message never arrives.
 
-Both credentials are issued in the GetPayin dashboard under
+Both credentials are issued in the GetPayIn dashboard under
 **Settings → Payment Integrations**. `publicToken` is sent on every request;
 `hashToken` is the secret used only to sign — it never leaves your server.
 
@@ -711,8 +711,8 @@ carries two signatures, and `verify` checks the stronger one:
   mismatch is never retried against the older signature.
 - `signature` (version 1) does not cover the event name. Version 2 binds each
   value to its field and to the event, so the SDK trusts more fields under it.
-  Version 1 is checked only when `signature_v2` is absent, and only against the
-  exact shape the server sends.
+  Version 1 is checked only when `signature_v2` is absent and you pass
+  `requireSignatureV2: false`, and only against the exact shape the server sends.
 
 ```ts
 import express from 'express';
@@ -723,7 +723,7 @@ const app = express();
 
 app.post('/webhooks/getpayin', express.json(), (req, res) => {
   try {
-    const event = getpayin.webhooks.verify(req.body, { requireSignatureV2: true });
+    const event = getpayin.webhooks.verify(req.body);
     // event.event, event.invoiceId, event.success, event.externalReference, ...
     res.sendStatus(200);
   } catch (error) {
@@ -735,9 +735,15 @@ app.post('/webhooks/getpayin', express.json(), (req, res) => {
 });
 ```
 
-Set `requireSignatureV2: true` once your deliveries carry it. Without it, a
-payload without `signature_v2` is judged by version 1, which cannot
-authenticate the event name.
+A payload without `signature_v2` is refused by default. Pass
+`requireSignatureV2: false` to accept a version 1 signature instead; version 1
+cannot authenticate the event name.
+
+`hashToken` can be passed as an option to use a different token for one call.
+It must be a non-empty string, or `verify` and `isValid` throw
+`GetpayinValidationError`. A body that is not a JSON object (for example `null`,
+a number or a list) makes `verify` throw `GetpayinSignatureError`, and `isValid`
+return `false`.
 
 What you can trust on the result:
 
@@ -749,13 +755,13 @@ What you can trust on the result:
   and is not authenticated.
 - `eventTriggeredAt`, `timezone`, `authCode`, `refundAmount` and `refundCurrency`
   are delivered **outside both signatures**. Use them as information, not proof.
-  For a refund, confirm the amount against your own refund record or the GetPayin
+  For a refund, confirm the amount against your own refund record or the GetPayIn
   dashboard; `payments.checkStatus` returns no amount.
 
-> GetPayin webhook signatures carry no timestamp, so verification does not protect
-> against replay. Pair it with your own idempotency, for example on `invoice_id` and
-> `event`. Two partial refunds of one invoice arrive as two `invoice.refunded`
-> deliveries, so do not drop the second one as a repeat.
+> GetPayIn webhook signatures carry no timestamp. Keep your own record of the
+> deliveries you handled. `invoice.refunded` arrives once for each partial
+> refund: match it against your own refund records instead of dropping it as a
+> repeat.
 
 ## Return links
 
@@ -799,15 +805,21 @@ link.invoiceId;
 link.externalReference; // signed, when you sent one
 ```
 
+Before you act on a link, compare `link.invoiceId` with the invoice you created
+for this order. `state` (checked for you with `expectedState`) is your own check
+of the link.
+
 `success`, `invoice_id`, `invoice_status`, `message` and `external_reference` are
 signed, and verified under `signature_v2`. Under version 1 only `success`,
 `invoiceId` and `invoiceStatus` are: `message` is left `undefined` and the text
 the link claims is on `unverifiedMessage`. `state` is added after the
 signatures and is **not** verified: `expectedState` makes the check on it for
-you. Other fields on the link are not verified either, so do not act on them.
-As with webhooks, a link that carries `signature_v2`
-must verify under it. Unlike `webhooks.verify`, a return link that carries none is
-refused by default, because version 2 is the stronger check; pass `requireSignatureV2: false` to accept a version 1 link.
+you. `unverifiedAuthCode` and `unverifiedCardToken` hold the `auth_code` and
+`card_token` the link carries, and are not verified either. Other fields on the
+link are not verified, so do not act on them.
+As with `webhooks.verify`, a link that carries `signature_v2` must verify under
+it, and a link that carries none is refused by default. Pass
+`requireSignatureV2: false` to accept a version 1 link.
 
 If you do not want the `state` check, leave `expectedState` out. A key that is
 present with an `undefined` or empty value is refused, because it usually means
@@ -830,8 +842,8 @@ Every failure is a subclass of `GetpayinError`:
 | `GetpayinOutcomeUnknownError`         | A `GetpayinApiError` for a write whose outcome is unknown: `payments.settle`, `payments.void`, `payments.reverseAuthorization` or `payments.refund` got a 2xx answer that is not a JSON object holding a `data` object, that has `success: false`, or whose `data` lacks a field the server always sends. Carries the real status. Check the invoice with `payments.checkStatus` before sending it again. The parent of the next two errors. Never retried.                                                                                                                                                                                                                    |
 | `GetpayinChargeAlreadySubmittedError` | A `GetpayinOutcomeUnknownError` for the 422 "This charge was already submitted with the same idempotency key.": the first attempt was recorded and its outcome is unknown. Check your records or the webhook before charging again.                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `GetpayinChargeUnconfirmedError`      | A `GetpayinOutcomeUnknownError` for a `vcc.charge` 422 with `unconfirmed: true` (`charge_unconfirmed`): the bank did not answer, or an earlier attempt for the same card and amount is still unanswered, so the card may already be charged. It is not a decline. Also thrown, with the real status, when `cards.charge`, `cards.completeAuthentication` or `vcc.charge` gets a 2xx answer that is not a JSON object holding a `data` object, that has `success: false`, or whose `data` lacks a field the server always sends, or gets any 202 but the `cards.charge` authentication step. Check your records or the webhook before charging again. The SDK never retries it. |
-| `GetpayinValidationError`             | Thrown before sending when the parameters cannot make a valid call (a US or CA address without its state, an idempotency key over 64 characters or not printable ASCII, a missing payer field, bad `items`). Carries `field`.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `GetpayinSignatureError`              | A webhook signature did not verify.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `GetpayinValidationError`             | Thrown before sending when the parameters cannot make a valid call (a US or CA address without its state, an idempotency key over 64 characters or not printable ASCII, a missing payer field, bad `items`, an id that is blank, `.` or `..`). Also thrown by `webhooks.verify`, `webhooks.isValid`, `returnLinks.verify` and `returnLinks.isValid` for an empty or non-string `hashToken` option. Carries `field`.                                                                                                                                                                                                                                                            |
+| `GetpayinSignatureError`              | A webhook or return link signature did not verify, or a webhook body is not a JSON object or valid JSON.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `GetpayinConnectionError`             | Network failure, timeout, or a response body that was cut off or stalled. Carries the HTTP `status` when the headers had arrived, `undefined` when no response did. Separate from the unknown-outcome errors. On a write the request may have been applied: check `payments.checkStatus` or wait for the webhook before sending again, unless it is a keyed call you resend with the same key.                                                                                                                                                                                                                                                                                 |
 
 ```ts
@@ -924,9 +936,9 @@ else. Money in statistics and in `recurring.payEarly` is in minor units.
 
 ## API reference
 
-The full HTTP API — endpoints, fields, error codes, and test cards — is
-documented in the GetPayin API reference:
-<https://pay.getpayin.com/docs/payment_integration/index.html>
+The full HTTP API (endpoints, fields, error codes and test cards) is
+documented in the GetPayIn integration docs:
+<https://pay.getpayin.com/docs/integration>
 
 ## Contributing
 

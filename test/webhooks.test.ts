@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GetpayinError, GetpayinSignatureError } from '../src/errors';
+import { GetpayinSignatureError, GetpayinValidationError } from '../src/errors';
 import { buildSignature, buildSignatureV2, canonicalSignaturePayload } from '../src/signature';
 import { WebhookEventType } from '../src/types';
 import type { WebhookPayload } from '../src/types';
@@ -11,6 +11,7 @@ import goldenV2 from './fixtures/golden-signatures-v2.json';
 const HASH_TOKEN = 'test_hash_token_abc123';
 const webhooks = new Webhooks(fakeConfig());
 const webhookCases = golden.cases.filter((c) => c.endpoint === 'WEBHOOK');
+const V1 = { requireSignatureV2: false };
 
 interface ServerWebhook {
   name: string;
@@ -59,7 +60,7 @@ describe('Webhooks.verify', () => {
   it('verifies every webhook golden vector', () => {
     for (const testCase of webhookCases) {
       const payload = { ...(testCase.input as WebhookPayload), signature: testCase.expected };
-      expect(() => webhooks.verify(payload), testCase.name).not.toThrow();
+      expect(() => webhooks.verify(payload, V1), testCase.name).not.toThrow();
     }
   });
 
@@ -97,7 +98,7 @@ describe('Webhooks.verify', () => {
     expect(event.cardLast4).toBeUndefined();
   });
 
-  it('throws when a card field is tampered with, proving the card is signed', () => {
+  it('throws when a card field is changed, proving the card is signed', () => {
     const payload = serverPayload('card_token.created');
     payload.card_last4 = '1111';
 
@@ -121,7 +122,7 @@ describe('Webhooks.verify', () => {
     ];
 
     expect(payload.signature).not.toBe(buildSignature(mandateOrder, HASH_TOKEN));
-    expect(webhooks.isValid(payload)).toBe(true);
+    expect(webhooks.isValid(payload, V1)).toBe(true);
   });
 
   it('verifies a payload delivered as a JSON string', () => {
@@ -131,28 +132,28 @@ describe('Webhooks.verify', () => {
     expect(event.message).toBeNull();
   });
 
-  it('throws when the signature does not match a tampered field', () => {
+  it('throws when the signature does not match a changed field', () => {
     const payload = payloadFor('invoice.paid');
     payload.invoice_status = 'VOIDED';
 
-    expect(() => webhooks.verify(payload)).toThrow(GetpayinSignatureError);
+    expect(() => webhooks.verify(payload, V1)).toThrow(GetpayinSignatureError);
   });
 
   it('throws when the signature is missing', () => {
     const payload = payloadFor('invoice.paid');
     delete payload.signature;
 
-    expect(() => webhooks.verify(payload)).toThrow(GetpayinSignatureError);
+    expect(() => webhooks.verify(payload, V1)).toThrow(GetpayinSignatureError);
   });
 
   it('throws when verified with the wrong hashToken', () => {
-    expect(() => webhooks.verify(payloadFor('invoice.paid'), { hashToken: 'wrong' })).toThrow(
-      GetpayinSignatureError,
-    );
+    expect(() =>
+      webhooks.verify(payloadFor('invoice.paid'), { ...V1, hashToken: 'wrong' }),
+    ).toThrow(GetpayinSignatureError);
   });
 
-  it('throws GetpayinError on non-JSON string input', () => {
-    expect(() => webhooks.verify('not json{')).toThrow(GetpayinError);
+  it('throws GetpayinSignatureError on non-JSON string input', () => {
+    expect(() => webhooks.verify('not json{')).toThrow(GetpayinSignatureError);
   });
 
   it('rejects an added optional field absent from the signed invoice.paid vector', () => {
@@ -178,32 +179,32 @@ describe('signed-field membership is an either/or', () => {
     const payload = payloadFor('invoice.paid');
 
     payload.auth_code = 'AUTH123';
-    expect(webhooks.isValid(payload)).toBe(true);
+    expect(webhooks.isValid(payload, V1)).toBe(true);
 
     payload.some_future_field = 'whatever';
-    expect(webhooks.isValid(payload)).toBe(true);
+    expect(webhooks.isValid(payload, V1)).toBe(true);
   });
 
   it('does not sign the refund extras, which the server adds after it hashes', () => {
     const refunded = serverPayload('invoice.refunded');
 
     expect(refunded.refund_amount).toBe('10.50');
-    expect(webhooks.isValid(withoutV2(refunded))).toBe(true);
+    expect(webhooks.isValid(withoutV2(refunded), V1)).toBe(true);
     expect(webhooks.isValid(refunded)).toBe(true);
 
-    expect(webhooks.isValid({ ...refunded, refund_amount: '999.00' })).toBe(true);
-    expect(webhooks.isValid({ ...refunded, refund_currency: 'USD' })).toBe(true);
+    expect(webhooks.isValid({ ...refunded, refund_amount: '999.00' }, V1)).toBe(true);
+    expect(webhooks.isValid({ ...refunded, refund_currency: 'USD' }, V1)).toBe(true);
   });
 });
 
 describe('Webhooks.isValid', () => {
-  it('returns true for a valid payload and false for a tampered one', () => {
-    expect(webhooks.isValid(payloadFor('invoice.paid'))).toBe(true);
+  it('returns true for a valid payload and false for a changed one', () => {
+    expect(webhooks.isValid(payloadFor('invoice.paid'), V1)).toBe(true);
 
-    const tampered = payloadFor('invoice.paid');
-    tampered.invoice_id = 999;
+    const changed = payloadFor('invoice.paid');
+    changed.invoice_id = 999;
 
-    expect(webhooks.isValid(tampered)).toBe(false);
+    expect(webhooks.isValid(changed, V1)).toBe(false);
   });
 });
 
@@ -240,7 +241,7 @@ describe('signature_v2 verification', () => {
       const legacy = withoutV2(payload);
 
       expect(webhooks.isValid(payload), `${found.name} (v2)`).toBe(true);
-      expect(webhooks.isValid(legacy), `${found.name} (v1)`).toBe(true);
+      expect(webhooks.isValid(legacy, V1), `${found.name} (v1)`).toBe(true);
     }
   });
 
@@ -269,9 +270,9 @@ describe('signature_v2 verification', () => {
 
   it('refuses a changed event name, which version 1 never covered', () => {
     const payload = serverPayload('invoice.not_paid');
-    const forged = { ...payload, event: 'invoice.paid' };
+    const renamed = { ...payload, event: 'invoice.paid' };
 
-    expect(() => webhooks.verify(forged)).toThrow(GetpayinSignatureError);
+    expect(() => webhooks.verify(renamed)).toThrow(GetpayinSignatureError);
   });
 
   it('refuses a v2 payload whose signature_v2 is wrong even when version 1 would verify', () => {
@@ -282,21 +283,23 @@ describe('signature_v2 verification', () => {
     expect(webhooks.isValid({ ...payload, signature_v2: '' })).toBe(false);
   });
 
-  it('treats a null signature_v2 as absent, which requireSignatureV2 refuses', () => {
-    const forged = {
+  it('treats a null signature_v2 as absent, which the default refuses', () => {
+    const withNullV2 = {
       ...serverPayload('invoice.paid, message null'),
       signature_v2: null as never,
     };
 
-    expect(webhooks.isValid(forged)).toBe(true);
-    expect(webhooks.isValid(forged, { requireSignatureV2: true })).toBe(false);
+    expect(webhooks.isValid(withNullV2, V1)).toBe(true);
+    expect(webhooks.isValid(withNullV2)).toBe(false);
   });
 
-  it('refuses a payload with signature_v2 stripped when requireSignatureV2 is set', () => {
+  it('refuses a payload without signature_v2 by default', () => {
     const legacy = withoutV2(serverPayload('invoice.paid, message null'));
 
-    expect(webhooks.isValid(legacy)).toBe(true);
+    expect(webhooks.isValid(legacy, V1)).toBe(true);
+    expect(webhooks.isValid(legacy)).toBe(false);
     expect(webhooks.isValid(legacy, { requireSignatureV2: true })).toBe(false);
+    expect(() => webhooks.verify(legacy)).toThrow('Webhook payload is missing signature_v2.');
     expect(
       webhooks.isValid(serverPayload('invoice.paid, message null'), { requireSignatureV2: true }),
     ).toBe(true);
@@ -306,9 +309,9 @@ describe('signature_v2 verification', () => {
     const payload = serverPayload('invoice.paid with an external_reference');
 
     expect(webhooks.isValid(payload)).toBe(true);
-    expect(webhooks.isValid(withoutV2(payload))).toBe(true);
+    expect(webhooks.isValid(withoutV2(payload), V1)).toBe(true);
     expect(webhooks.isValid({ ...payload, external_reference: '1058' })).toBe(false);
-    expect(webhooks.isValid(withoutV2({ ...payload, external_reference: '1058' }))).toBe(false);
+    expect(webhooks.isValid(withoutV2({ ...payload, external_reference: '1058' }), V1)).toBe(false);
   });
 
   it('leaves auth_code, event_triggered_at and timezone out of the signature', () => {
@@ -357,7 +360,10 @@ describe('signature_v2 verification', () => {
 
 describe('version 1 verification, when signature_v2 is absent', () => {
   it('exposes only the four core fields and no verified event name', () => {
-    const event = webhooks.verify(withoutV2(serverPayload('subscription.charged, mandate block')));
+    const event = webhooks.verify(
+      withoutV2(serverPayload('subscription.charged, mandate block')),
+      V1,
+    );
 
     expect(event.signatureVersion).toBe(1);
     expect(event.event).toBeUndefined();
@@ -379,7 +385,7 @@ describe('version 1 verification, when signature_v2 is absent', () => {
     expect(payload.signature).toBe(
       buildSignature(['1', '4512', 'PAID', 'Payment successful', '1057'], HASH_TOKEN),
     );
-    expect(webhooks.isValid(payload)).toBe(true);
+    expect(webhooks.isValid(payload, V1)).toBe(true);
   });
 
   it('refuses a version 1 payload whose invoice_id is not a number', () => {
@@ -392,7 +398,7 @@ describe('version 1 verification, when signature_v2 is absent', () => {
       signature: buildSignature(['1', 'abc', 'PAID', 'Payment successful'], HASH_TOKEN),
     } as unknown as WebhookPayload;
 
-    expect(() => webhooks.verify(payload)).toThrow(GetpayinSignatureError);
+    expect(() => webhooks.verify(payload, V1)).toThrow(GetpayinSignatureError);
   });
 
   it.each([
@@ -416,9 +422,9 @@ describe('version 1 verification, when signature_v2 is absent', () => {
       HASH_TOKEN,
     );
 
-    expect(webhooks.isValid({ event: 'invoice.paid', ...core, signature } as WebhookPayload)).toBe(
-      false,
-    );
+    expect(
+      webhooks.isValid({ event: 'invoice.paid', ...core, signature } as WebhookPayload, V1),
+    ).toBe(false);
   });
 
   it('accepts the authorization statuses a held payment reports', () => {
@@ -426,14 +432,17 @@ describe('version 1 verification, when signature_v2 is absent', () => {
       const signature = buildSignature(['1', '9', status, ''], HASH_TOKEN);
 
       expect(
-        webhooks.isValid({
-          event: 'invoice.authorized',
-          success: 1,
-          invoice_id: 9,
-          invoice_status: status,
-          message: null,
-          signature,
-        }),
+        webhooks.isValid(
+          {
+            event: 'invoice.authorized',
+            success: 1,
+            invoice_id: 9,
+            invoice_status: status,
+            message: null,
+            signature,
+          },
+          V1,
+        ),
         status,
       ).toBe(true);
     }
@@ -441,7 +450,7 @@ describe('version 1 verification, when signature_v2 is absent', () => {
 
   it('does not let a return link pass as an invoice.paid webhook under version 2', () => {
     const link = buildSignature(['0', '4513', 'UNPAID', 'Declined'], HASH_TOKEN);
-    const replay: WebhookPayload = {
+    const linkAsWebhook: WebhookPayload = {
       event: 'invoice.paid',
       success: 0,
       invoice_id: 4513,
@@ -451,6 +460,67 @@ describe('version 1 verification, when signature_v2 is absent', () => {
       signature_v2: 'bm90LXRoZS1yaWdodC1zaWduYXR1cmU=',
     };
 
-    expect(webhooks.isValid(replay)).toBe(false);
+    expect(webhooks.isValid(linkAsWebhook)).toBe(false);
+  });
+});
+
+describe('requireSignatureV2 default', () => {
+  it('accepts a payload with signature_v2 without the option', () => {
+    expect(webhooks.isValid(serverPayload('invoice.paid, message null'))).toBe(true);
+  });
+
+  it('refuses a payload without signature_v2 unless requireSignatureV2 is false', () => {
+    const legacy = withoutV2(serverPayload('invoice.paid, message null'));
+
+    expect(() => webhooks.verify(legacy)).toThrow(GetpayinSignatureError);
+    expect(webhooks.isValid(legacy, {})).toBe(false);
+    expect(webhooks.verify(legacy, { requireSignatureV2: false }).signatureVersion).toBe(1);
+  });
+});
+
+describe('hashToken override', () => {
+  it.each(['', '   ', null, 12, {}])('throws GetpayinValidationError for %j', (value) => {
+    const payload = serverPayload('invoice.paid, message null');
+    const options = { hashToken: value as never };
+
+    expect(() => webhooks.verify(payload, options)).toThrow(GetpayinValidationError);
+    expect(() => webhooks.isValid(payload, options)).toThrow(GetpayinValidationError);
+  });
+
+  it('uses a non-empty override in place of the client token', () => {
+    const payload = serverPayload('invoice.paid, message null');
+
+    expect(webhooks.isValid(payload, { hashToken: HASH_TOKEN })).toBe(true);
+    expect(webhooks.isValid(payload, { hashToken: 'another_token' })).toBe(false);
+  });
+});
+
+describe('a body that is not a JSON object', () => {
+  it.each([null, 7, true, [], [{ event: 'invoice.paid' }]])(
+    'is refused as a signature error: %j',
+    (body) => {
+      expect(() => webhooks.verify(body as never)).toThrow(GetpayinSignatureError);
+      expect(() => webhooks.verify(body as never)).toThrow('Webhook payload is not a JSON object.');
+      expect(webhooks.isValid(body as never)).toBe(false);
+    },
+  );
+
+  it('refuses text that is not JSON as a signature error and keeps the cause', () => {
+    let caught: unknown;
+
+    try {
+      webhooks.verify('not json{');
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(GetpayinSignatureError);
+    expect((caught as Error).cause).toBeInstanceOf(SyntaxError);
+    expect(webhooks.isValid('not json{')).toBe(false);
+  });
+
+  it.each(['null', '7', '"text"', 'true', '[]', '[1]'])('is refused when sent as %s', (body) => {
+    expect(() => webhooks.verify(body)).toThrow(GetpayinSignatureError);
+    expect(webhooks.isValid(body)).toBe(false);
   });
 });

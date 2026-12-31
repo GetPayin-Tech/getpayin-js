@@ -61,23 +61,23 @@ describe('version 2 checks the field names', () => {
   });
 
   it('refuses a field name that holds a separator and a value (event)', () => {
-    const forged = reshaped((p) => {
+    const changed = reshaped((p) => {
       delete p.event;
       delete p.external_reference;
       p['event=invoice.not_paid\nexternal_reference'] = 'order-1057';
     });
 
-    expect(() => webhooks.verify(forged as never)).toThrow(GetpayinSignatureError);
+    expect(() => webhooks.verify(changed as never)).toThrow(GetpayinSignatureError);
   });
 
   it('refuses a field name that holds a separator and a value (invoice_status)', () => {
-    const forged = reshaped((p) => {
+    const changed = reshaped((p) => {
       delete p.invoice_status;
       delete p.message;
       p['invoice_status=UNPAID\nmessage'] = 'Declined';
     });
 
-    expect(() => webhooks.verify(forged as never)).toThrow(GetpayinSignatureError);
+    expect(() => webhooks.verify(changed as never)).toThrow(GetpayinSignatureError);
   });
 
   it('refuses a __proto__ key instead of dropping it', () => {
@@ -87,11 +87,11 @@ describe('version 2 checks the field names', () => {
   });
 
   it.each(['Event', 'event-name', 'event name', 'événement', ''])('refuses the key %j', (name) => {
-    const forged = reshaped((p) => {
+    const changed = reshaped((p) => {
       p[name] = 'x';
     });
 
-    expect(() => webhooks.verify(forged as never)).toThrow(GetpayinSignatureError);
+    expect(() => webhooks.verify(changed as never)).toThrow(GetpayinSignatureError);
   });
 
   it.each(['event', 'success', 'invoice_id', 'invoice_status', 'message'])(

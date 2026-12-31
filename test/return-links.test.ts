@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GetpayinClient } from '../src/client';
-import { GetpayinSignatureError } from '../src/errors';
+import { GetpayinSignatureError, GetpayinValidationError } from '../src/errors';
 import { ReturnLinks } from '../src/return-links';
 import type { ReturnLinkContext } from '../src/return-links';
 import { buildSignature } from '../src/signature';
@@ -55,8 +55,8 @@ describe('ReturnLinks.verify against links the server built', () => {
           : String(testCase.fields.external_reference),
       );
       expect(link.state).toBe(testCase.unsigned.state);
-      expect(link.authCode).toBe(testCase.unsigned.auth_code);
-      expect(link.cardToken).toBe(testCase.unsigned.card_token);
+      expect(link.unverifiedAuthCode).toBe(testCase.unsigned.auth_code);
+      expect(link.unverifiedCardToken).toBe(testCase.unsigned.card_token);
     });
 
     it(`verifies "${testCase.name}" under signature when signature_v2 is absent`, () => {
@@ -234,9 +234,9 @@ describe('ReturnLinks.verify refusals', () => {
   });
 
   it('does not fall back to version 1 when signature_v2 is present but wrong', () => {
-    const forged = paid.url.replace(/signature_v2=[^&]*/, 'signature_v2=AAAA');
+    const changed = paid.url.replace(/signature_v2=[^&]*/, 'signature_v2=AAAA');
 
-    expect(links.isValid(forged, { context: 'redirect' })).toBe(false);
+    expect(links.isValid(changed, { context: 'redirect' })).toBe(false);
   });
 
   it('refuses a link that lost signature_v2 by default', () => {
@@ -282,7 +282,7 @@ describe('ReturnLinks.verify refusals', () => {
       .replace(/card_token=[^&]*/, 'card_token=OTHER');
 
     expect(links.isValid(changed, { context: 'redirect' })).toBe(true);
-    expect(links.verify(changed, { context: 'redirect' }).cardToken).toBe('OTHER');
+    expect(links.verify(changed, { context: 'redirect' }).unverifiedCardToken).toBe('OTHER');
   });
 });
 
@@ -304,10 +304,10 @@ describe('ReturnLinks.verify expectedState', () => {
   });
 
   it('refuses a state that differs even when both signatures verify', () => {
-    const forged = paid.url.replace('state=Zz09', 'state=guessed');
+    const otherState = paid.url.replace('state=Zz09', 'state=guessed');
 
-    expect(links.isValid(forged, { context: 'redirect' })).toBe(true);
-    expect(links.isValid(forged, { context: 'redirect', expectedState: 'Zz09' })).toBe(false);
+    expect(links.isValid(otherState, { context: 'redirect' })).toBe(true);
+    expect(links.isValid(otherState, { context: 'redirect', expectedState: 'Zz09' })).toBe(false);
   });
 
   it.each([undefined, null as never])(
@@ -328,6 +328,22 @@ describe('ReturnLinks.verify expectedState', () => {
 
   it('does not read state when none is expected', () => {
     expect(links.verify(paid.url, { context: 'redirect' }).state).toBe('Zz09');
+  });
+});
+
+describe('ReturnLinks hashToken override', () => {
+  it('checks the hashToken before it reads a malformed link', () => {
+    expect(() => links.verify('/return?a=1#x', { context: 'redirect', hashToken: '' })).toThrow(
+      GetpayinValidationError,
+    );
+  });
+
+  it.each(['', '   ', null, 12, {}])('throws GetpayinValidationError for %j', (value) => {
+    const testCase = linkFor('redirect, declined');
+    const options = { context: 'redirect' as const, hashToken: value as never };
+
+    expect(() => links.verify(testCase.url, options)).toThrow(GetpayinValidationError);
+    expect(() => links.isValid(testCase.url, options)).toThrow(GetpayinValidationError);
   });
 });
 

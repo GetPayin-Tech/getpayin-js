@@ -38,7 +38,7 @@ export type StoredCredentialInitiator = 'merchant' | 'customer';
  *   `vcc.charge`, `cards.charge`, `payments.refund`, `recurring.create`,
  *   `products.create` and `customers.create`. `payments.settle`, `payments.void`
  *   and `payments.reverseAuthorization` take no key and are never retried,
- *   because the API does not read one there and a replay could act twice. A
+ *   because the API does not read one there and sending one again could act twice. A
  *   payment with no key is never retried.
  */
 export interface RequestOverrides {

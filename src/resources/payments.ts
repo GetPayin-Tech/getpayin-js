@@ -38,7 +38,7 @@ export class Payments {
 
   /**
    * Void a paid invoice (`POST /api/integration/void`). Never retried: the API
-   * does not read an `Idempotency-Key` here, so a replay could act twice. A 2xx
+   * does not read an `Idempotency-Key` here, so sending it again could act twice. A 2xx
    * answer that is not a JSON object holding a `data` object, has `success: false`, or has a
    * `data` object missing `invoice_id` or `paid_status` throws
    * {@link GetpayinOutcomeUnknownError} with the real status: check the invoice with
@@ -72,8 +72,8 @@ export class Payments {
 
   /**
    * Capture an authorized invoice (`POST /api/integration/settle`). Never
-   * retried: the API does not read an `Idempotency-Key` here, so a replay after
-   * a lost answer could capture twice. If the answer is lost, call
+   * retried: the API does not read an `Idempotency-Key` here, so sending it again
+   * after a lost answer could capture twice. If the answer is lost, call
    * {@link Payments.checkStatus} before you capture again. A 2xx answer that is not
    * a JSON object holding a `data` object, has `success: false`, or has a `data` object missing
    * `invoice_id` or `paid_status` throws {@link GetpayinOutcomeUnknownError} with the real

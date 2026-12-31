@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GetpayinClient } from '../src/client';
-import { GetpayinApiError } from '../src/errors';
+import { GetpayinApiError, GetpayinValidationError } from '../src/errors';
 import { bodyOf, fakeFetch } from './helpers';
 import type { FakeResponse } from './helpers';
 import golden from './fixtures/golden-signatures-v2.json';
@@ -104,5 +104,32 @@ describe('recurring.payEarly', () => {
       GetpayinApiError,
     );
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe('recurring mandate ids', () => {
+  it.each(['', '   ', 5, null])('refuses the mandate id %j before sending', async (id) => {
+    const { getpayin, calls } = setup();
+
+    await expect(getpayin.recurring.status(id as never)).rejects.toBeInstanceOf(
+      GetpayinValidationError,
+    );
+    await expect(getpayin.recurring.cancel(id as never)).rejects.toBeInstanceOf(
+      GetpayinValidationError,
+    );
+    expect(calls).toHaveLength(0);
+  });
+
+  it.each(['.', '..'])('refuses the mandate id %j before sending', async (id) => {
+    const { getpayin, calls } = setup();
+
+    await expect(getpayin.recurring.status(id)).rejects.toBeInstanceOf(GetpayinValidationError);
+    await expect(getpayin.recurring.payEarly(id, 'next')).rejects.toBeInstanceOf(
+      GetpayinValidationError,
+    );
+    await expect(getpayin.recurring.cancel(id)).rejects.toBeInstanceOf(GetpayinValidationError);
+    await expect(getpayin.recurring.pause(id)).rejects.toBeInstanceOf(GetpayinValidationError);
+    await expect(getpayin.recurring.resume(id)).rejects.toBeInstanceOf(GetpayinValidationError);
+    expect(calls).toHaveLength(0);
   });
 });

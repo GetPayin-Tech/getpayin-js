@@ -1,6 +1,7 @@
 import type { ResolvedConfig } from './config';
 import { hasValidCoreShape } from './internal/core-fields';
 import { GetpayinSignatureError } from './errors';
+import { resolveHashToken } from './internal/hash-token';
 import { buildSignature, buildSignatureV2, signaturesEqual } from './signature';
 import type { SignatureContext } from './signature';
 
@@ -25,7 +26,8 @@ export type ReturnLinkContext = Extract<SignatureContext, 'redirect' | 'app_retu
  *
  * - `context`: `redirect` for the address the payer's browser returns to,
  *   `app_return` for a mobile app's return link.
- * - `hashToken`: overrides the client's hashToken.
+ * - `hashToken`: overrides the client's hashToken. It must be a non-empty
+ *   string, or `verify` and `isValid` throw `GetpayinValidationError`.
  * - `expectedState`: the `returnState` you sent when you created the payment.
  *   When the key is present, the link's `state` must equal it, and an undefined
  *   or empty value is refused. Leave the key out to skip the check.
@@ -51,8 +53,9 @@ export interface VerifyReturnLinkOptions {
  * undefined (read it from `raw`, knowing it is not authenticated).
  *
  * `state` travels outside both signatures and is yours to compare, which
- * `expectedState` does for you. Other fields on the link are not verified, so do
- * not act on them.
+ * `expectedState` does for you. `unverifiedAuthCode` and `unverifiedCardToken`
+ * are the `auth_code` and `card_token` the link carries, and are not verified.
+ * Other fields on the link are not verified, so do not act on them.
  */
 export interface VerifiedReturnLink {
   signatureVersion: 1 | 2;
@@ -63,8 +66,8 @@ export interface VerifiedReturnLink {
   unverifiedMessage?: string;
   externalReference?: string;
   state?: string;
-  authCode?: string;
-  cardToken?: string;
+  unverifiedAuthCode?: string;
+  unverifiedCardToken?: string;
   raw: Record<string, string>;
 }
 
@@ -117,8 +120,8 @@ export class ReturnLinks {
    * that result leaves `message` undefined, see {@link VerifiedReturnLink}.
    */
   verify(link: ReturnLinkInput, options: VerifyReturnLinkOptions): VerifiedReturnLink {
+    const hashToken = resolveHashToken(options.hashToken, this.config.hashToken);
     const params = this.parameters(link);
-    const hashToken = options.hashToken ?? this.config.hashToken;
     const providedV2 = params.signature_v2;
 
     if (providedV2 !== undefined) {
@@ -233,8 +236,8 @@ export class ReturnLinks {
    * Compare the link's `state` with the one you sent, in constant time. A link
    * with no `state` fails when one was expected. An `expectedState` key whose
    * value is undefined or empty is refused rather than skipped: it usually
-   * means the state you stored was lost, and skipping the check would accept a
-   * forged `state`. Leave the key out to skip the check.
+   * means the state you stored was lost, and skipping the check would accept any
+   * `state`. Leave the key out to skip the check.
    */
   private assertExpectedState(
     params: Record<string, string>,
@@ -281,11 +284,11 @@ export class ReturnLinks {
     }
 
     if (params.auth_code !== undefined) {
-      link.authCode = params.auth_code;
+      link.unverifiedAuthCode = params.auth_code;
     }
 
     if (params.card_token !== undefined) {
-      link.cardToken = params.card_token;
+      link.unverifiedCardToken = params.card_token;
     }
 
     return link;

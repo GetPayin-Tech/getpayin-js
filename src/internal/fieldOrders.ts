@@ -65,8 +65,8 @@ export interface FieldSpec<P> {
  * `countryStateAfter` (a wire name), or after the last field when none is named.
  * `idempotent` marks an endpoint that honors the `Idempotency-Key` header. Only
  * on those does a key make a request safe to retry, and only those are sent the
- * key: the server ignores it on settle, void and reverse, so a replay of one of
- * those after a lost answer could act twice.
+ * key: the server ignores it on settle, void and reverse, so sending one of
+ * those again after a lost answer could act twice.
  */
 export interface EndpointSpec<P> {
   method: 'POST';
