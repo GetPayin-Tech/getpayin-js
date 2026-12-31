@@ -16,7 +16,7 @@ The latest minor release receives security fixes. Because the SDK is pre-1.0, pa
 
 This SDK is **server-side only**.
 
-- `hashToken` is a signing secret. It must never reach a browser, a mobile app, or any client bundle. Anyone holding it can forge requests and webhooks for your integration.
+- `hashToken` is a signing secret. It must never reach a browser, a mobile app, or any client bundle. Anyone holding it can sign requests and webhooks as you.
 - `publicToken` identifies the integration and is sent on every request. It is not secret, but it is not a substitute for the signing secret either.
 - Load both from environment variables or a secret manager. Never commit them.
 
