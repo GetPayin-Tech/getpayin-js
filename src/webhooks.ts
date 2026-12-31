@@ -1,7 +1,7 @@
 import { coerceToString } from './coerce';
 import type { ResolvedConfig } from './config';
 import { hasValidCoreShape } from './internal/core-fields';
-import { GetpayinError, GetpayinSignatureError } from './errors';
+import { GetpayinSignatureError } from './errors';
 import { resolveHashToken } from './internal/hash-token';
 import { buildSignature, buildSignatureV2, signaturesEqual } from './signature';
 import type { WebhookEvent, WebhookPayload } from './types';
@@ -111,7 +111,7 @@ export class Webhooks {
   /**
    * Verify an inbound webhook and return the parsed event. Accepts the parsed
    * JSON body or the raw string. Throws {@link GetpayinSignatureError} if the
-   * body is not a JSON object, or if the signature is missing or does not
+   * body is not a JSON object or valid JSON, or if the signature is missing or does not
    * match. Throws `GetpayinValidationError` when the `hashToken` option is
    * empty or not a string.
    *
@@ -124,9 +124,10 @@ export class Webhooks {
    * `unverifiedMessage`. A payload that carries `signature_v2` is never checked
    * against version 1.
    *
-   * GetPayin webhook signatures carry no timestamp. Keep your own record of the
-   * deliveries you have handled, keyed on `invoice_id` plus `event`: each
-   * partial refund arrives as its own webhook.
+   * GetPayIn webhook signatures carry no timestamp. Keep your own record of the
+   * deliveries you handled. `invoice.refunded` arrives once for each partial
+   * refund: match it against your own refund records instead of dropping it as
+   * a repeat.
    */
   verify(payload: WebhookPayload | string, options?: VerifyOptions): WebhookEvent {
     const hashToken = resolveHashToken(options?.hashToken, this.config.hashToken);
@@ -295,7 +296,7 @@ export class Webhooks {
       try {
         parsed = JSON.parse(payload);
       } catch (error) {
-        throw new GetpayinError('Webhook payload is not valid JSON.', { cause: error });
+        throw new GetpayinSignatureError('Webhook payload is not valid JSON.', { cause: error });
       }
     }
 

@@ -108,6 +108,18 @@ describe('recurring.payEarly', () => {
 });
 
 describe('recurring mandate ids', () => {
+  it.each(['', '   ', 5, null])('refuses the mandate id %j before sending', async (id) => {
+    const { getpayin, calls } = setup();
+
+    await expect(getpayin.recurring.status(id as never)).rejects.toBeInstanceOf(
+      GetpayinValidationError,
+    );
+    await expect(getpayin.recurring.cancel(id as never)).rejects.toBeInstanceOf(
+      GetpayinValidationError,
+    );
+    expect(calls).toHaveLength(0);
+  });
+
   it.each(['.', '..'])('refuses the mandate id %j before sending', async (id) => {
     const { getpayin, calls } = setup();
 

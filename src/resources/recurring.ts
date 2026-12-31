@@ -168,10 +168,17 @@ export class Recurring {
   }
 
   /**
-   * The path of one mandate. A mandate id of `.` or `..` is refused with
+   * The path of one mandate. A mandate id that is blank, not a string, `.` or `..` is refused with
    * {@link GetpayinValidationError} before anything is sent.
    */
   private mandatePath(mandateId: string): string {
+    if (typeof mandateId !== 'string' || mandateId.trim() === '') {
+      throw new GetpayinValidationError(
+        'The mandate id is required and must be a non-empty string.',
+        'mandateId',
+      );
+    }
+
     if (mandateId === '.' || mandateId === '..') {
       throw new GetpayinValidationError('The mandate id must not be "." or "..".', 'mandateId');
     }

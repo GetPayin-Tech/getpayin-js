@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GetpayinError, GetpayinSignatureError, GetpayinValidationError } from '../src/errors';
+import { GetpayinSignatureError, GetpayinValidationError } from '../src/errors';
 import { buildSignature, buildSignatureV2, canonicalSignaturePayload } from '../src/signature';
 import { WebhookEventType } from '../src/types';
 import type { WebhookPayload } from '../src/types';
@@ -98,7 +98,7 @@ describe('Webhooks.verify', () => {
     expect(event.cardLast4).toBeUndefined();
   });
 
-  it('throws when a card field is tampered with, proving the card is signed', () => {
+  it('throws when a card field is changed, proving the card is signed', () => {
     const payload = serverPayload('card_token.created');
     payload.card_last4 = '1111';
 
@@ -132,7 +132,7 @@ describe('Webhooks.verify', () => {
     expect(event.message).toBeNull();
   });
 
-  it('throws when the signature does not match a tampered field', () => {
+  it('throws when the signature does not match a changed field', () => {
     const payload = payloadFor('invoice.paid');
     payload.invoice_status = 'VOIDED';
 
@@ -152,8 +152,8 @@ describe('Webhooks.verify', () => {
     ).toThrow(GetpayinSignatureError);
   });
 
-  it('throws GetpayinError on non-JSON string input', () => {
-    expect(() => webhooks.verify('not json{')).toThrow(GetpayinError);
+  it('throws GetpayinSignatureError on non-JSON string input', () => {
+    expect(() => webhooks.verify('not json{')).toThrow(GetpayinSignatureError);
   });
 
   it('rejects an added optional field absent from the signed invoice.paid vector', () => {
@@ -198,7 +198,7 @@ describe('signed-field membership is an either/or', () => {
 });
 
 describe('Webhooks.isValid', () => {
-  it('returns true for a valid payload and false for a tampered one', () => {
+  it('returns true for a valid payload and false for a changed one', () => {
     expect(webhooks.isValid(payloadFor('invoice.paid'), V1)).toBe(true);
 
     const changed = payloadFor('invoice.paid');
@@ -270,9 +270,9 @@ describe('signature_v2 verification', () => {
 
   it('refuses a changed event name, which version 1 never covered', () => {
     const payload = serverPayload('invoice.not_paid');
-    const forged = { ...payload, event: 'invoice.paid' };
+    const renamed = { ...payload, event: 'invoice.paid' };
 
-    expect(() => webhooks.verify(forged)).toThrow(GetpayinSignatureError);
+    expect(() => webhooks.verify(renamed)).toThrow(GetpayinSignatureError);
   });
 
   it('refuses a v2 payload whose signature_v2 is wrong even when version 1 would verify', () => {
@@ -450,7 +450,7 @@ describe('version 1 verification, when signature_v2 is absent', () => {
 
   it('does not let a return link pass as an invoice.paid webhook under version 2', () => {
     const link = buildSignature(['0', '4513', 'UNPAID', 'Declined'], HASH_TOKEN);
-    const replay: WebhookPayload = {
+    const linkAsWebhook: WebhookPayload = {
       event: 'invoice.paid',
       success: 0,
       invoice_id: 4513,
@@ -460,7 +460,7 @@ describe('version 1 verification, when signature_v2 is absent', () => {
       signature_v2: 'bm90LXRoZS1yaWdodC1zaWduYXR1cmU=',
     };
 
-    expect(webhooks.isValid(replay)).toBe(false);
+    expect(webhooks.isValid(linkAsWebhook)).toBe(false);
   });
 });
 
@@ -500,9 +500,24 @@ describe('a body that is not a JSON object', () => {
     'is refused as a signature error: %j',
     (body) => {
       expect(() => webhooks.verify(body as never)).toThrow(GetpayinSignatureError);
+      expect(() => webhooks.verify(body as never)).toThrow('Webhook payload is not a JSON object.');
       expect(webhooks.isValid(body as never)).toBe(false);
     },
   );
+
+  it('refuses text that is not JSON as a signature error and keeps the cause', () => {
+    let caught: unknown;
+
+    try {
+      webhooks.verify('not json{');
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(GetpayinSignatureError);
+    expect((caught as Error).cause).toBeInstanceOf(SyntaxError);
+    expect(webhooks.isValid('not json{')).toBe(false);
+  });
 
   it.each(['null', '7', '"text"', 'true', '[]', '[1]'])('is refused when sent as %s', (body) => {
     expect(() => webhooks.verify(body)).toThrow(GetpayinSignatureError);

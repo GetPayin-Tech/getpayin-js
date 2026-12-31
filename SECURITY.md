@@ -24,6 +24,6 @@ The client keeps `hashToken` as a non-enumerable property, so `JSON.stringify(cl
 
 ## Things this SDK does not do for you
 
-- **Duplicate deliveries.** GetPayin webhook signatures carry no timestamp or nonce, so a valid payload stays valid. Signature verification proves who sent it, not when. Pair `webhooks.verify()` with your own record of handled deliveries, keyed on `invoice_id` plus `event`: each partial refund arrives as its own webhook.
+- **Duplicate deliveries.** GetPayIn webhook signatures carry no time. Keep your own record of the deliveries you handled. `invoice.refunded` arrives once for each partial refund: match it against your own refund records instead of dropping it as a repeat.
 - **PCI scope reduction.** `vcc.charge` accepts raw PAN and CVV. Sending real card data through your server puts that server in PCI scope. Prefer the hosted checkout (`invoices.create`) or card tokens where possible.
 - **Error redaction.** `GetpayinApiError.raw` holds the API's response body verbatim so failures stay debuggable. If you forward errors to a third-party log or APM, review what that body can contain for your integration.

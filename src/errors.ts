@@ -223,12 +223,13 @@ export class GetpayinChargeUnconfirmedError extends GetpayinOutcomeUnknownError 
 }
 
 /**
- * Thrown by `webhooks.verify()` when a webhook payload's signature does not
- * match the value recomputed from the `hashToken`.
+ * Thrown by `webhooks.verify()` and `returnLinks.verify()` when a signature is
+ * missing or does not match the value recomputed from the `hashToken`. A webhook
+ * body that is not a JSON object, or not valid JSON, throws it too.
  */
 export class GetpayinSignatureError extends GetpayinError {
-  constructor(message = 'Webhook signature verification failed.') {
-    super(message);
+  constructor(message = 'Webhook signature verification failed.', options?: { cause?: unknown }) {
+    super(message, options);
     this.name = 'GetpayinSignatureError';
   }
 }
@@ -262,8 +263,12 @@ export class GetpayinConnectionError extends GetpayinError {
  *
  * The billing address raises this: a United States or Canadian address must
  * carry its state and postal code, because the gateway checks them against the
- * card. Sending the charge without them is worse than failing it — the issuer
+ * card. Sending the charge without them is worse than failing it: the issuer
  * sees no address to verify and may decline a payment it would have approved.
+ *
+ * It is also thrown for an empty or non-string `hashToken` option on the
+ * webhook and return link calls, and for a customer, product or mandate id that
+ * is blank, `.` or `..`.
  */
 export class GetpayinValidationError extends GetpayinError {
   readonly field: string;

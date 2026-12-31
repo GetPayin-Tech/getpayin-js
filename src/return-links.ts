@@ -120,8 +120,8 @@ export class ReturnLinks {
    * that result leaves `message` undefined, see {@link VerifiedReturnLink}.
    */
   verify(link: ReturnLinkInput, options: VerifyReturnLinkOptions): VerifiedReturnLink {
-    const params = this.parameters(link);
     const hashToken = resolveHashToken(options.hashToken, this.config.hashToken);
+    const params = this.parameters(link);
     const providedV2 = params.signature_v2;
 
     if (providedV2 !== undefined) {
@@ -236,8 +236,8 @@ export class ReturnLinks {
    * Compare the link's `state` with the one you sent, in constant time. A link
    * with no `state` fails when one was expected. An `expectedState` key whose
    * value is undefined or empty is refused rather than skipped: it usually
-   * means the state you stored was lost, and skipping the check would accept a
-   * forged `state`. Leave the key out to skip the check.
+   * means the state you stored was lost, and skipping the check would accept any
+   * `state`. Leave the key out to skip the check.
    */
   private assertExpectedState(
     params: Record<string, string>,
